@@ -2323,47 +2323,61 @@ Balas HANYA dalam JSON valid tanpa markdown dengan format:
         refreshVocab();
         applyReaderTheme();
       });
-    })();
-  </script>
-<script>
 
-      // Voice-over seluruh buku: memakai teks halaman yang sedang dirender.
-      const voiceState = { active:false, paused:false, token:0, rate:1 };
-      const voiceStatus = (t) => { const el=$('vo-status'); if(el) el.textContent=t; };
-      const stopVoiceOver = () => { voiceState.active=false; voiceState.paused=false; voiceState.token++; if('speechSynthesis' in window) speechSynthesis.cancel(); voiceStatus('Dihentikan'); };
-      const extractReaderText = () => {
+      // Native Android TTS bridge: reliable offline speech in WebView.
+      const nativeVoice = {active:false, paused:false, token:0, rate:1, page:0};
+      const setVoiceStatus = (message) => { const el=$('vo-status'); if(el) el.textContent=message; };
+      const stopBookVoice = () => {
+        nativeVoice.active=false; nativeVoice.paused=false; nativeVoice.token++;
+        if(window.AndroidTTS) AndroidTTS.stop();
+        setVoiceStatus('Dihentikan');
+      };
+      const getBookPageText = () => {
         const root=$('reader-content-root');
         if(!root) return '';
         const clone=root.cloneNode(true);
-        clone.querySelectorAll('script,style,button,.no-speak,[aria-hidden="true"]').forEach(x=>x.remove());
+        clone.querySelectorAll('script,style,button,.no-speak,[aria-hidden="true"]').forEach(n=>n.remove());
         return (clone.innerText || clone.textContent || '').replace(/\\s+/g,' ').trim();
       };
-      const speakCurrentReaderPage = (token) => {
-        if(!voiceState.active || token!==voiceState.token) return;
-        const text=extractReaderText();
-        if(!text){voiceState.active=false;voiceStatus('Tidak ada teks pada halaman');return;}
-        const utter=new SpeechSynthesisUtterance(text);
-        utter.lang='id-ID'; utter.rate=voiceState.rate;
-        utter.onend=()=>{
-          if(!voiceState.active || token!==voiceState.token) return;
-          if(state.currentPage < state.totalPages){
-            goToPage(state.currentPage+1);
-            setTimeout(()=>speakCurrentReaderPage(token),350);
-          } else { voiceState.active=false; voiceStatus('Buku selesai dibaca'); }
-        };
-        utter.onerror=(e)=>{if(token===voiceState.token){voiceState.active=false;voiceStatus('Suara gagal: '+e.error)}};
-        speechSynthesis.speak(utter); voiceStatus('Membaca halaman '+state.currentPage+'/'+state.totalPages);
+      window.onNativeTtsDone = (token) => {
+        if(!nativeVoice.active || Number(token)!==nativeVoice.token) return;
+        if(state.currentPage < state.totalPages) {
+          goToPage(state.currentPage+1);
+          setTimeout(()=>speakBookPage(nativeVoice.token),650);
+        } else {
+          nativeVoice.active=false;
+          setVoiceStatus('Buku selesai dibaca');
+        }
+      };
+      const speakBookPage = (token) => {
+        if(!nativeVoice.active || token!==nativeVoice.token) return;
+        const text=getBookPageText();
+        if(!text) { nativeVoice.active=false; setVoiceStatus('Halaman ini tidak memiliki teks'); return; }
+        if(!window.AndroidTTS) { nativeVoice.active=false; setVoiceStatus('Layanan suara Android tidak tersedia'); return; }
+        AndroidTTS.speak(text,'en-US',nativeVoice.rate,String(token));
+        setVoiceStatus('Membaca halaman '+state.currentPage+'/'+state.totalPages);
       };
       $('vo-play').addEventListener('click',()=>{
-        if(!('speechSynthesis' in window)){voiceStatus('TTS tidak tersedia');return;}
-        if(voiceState.paused){voiceState.paused=false;speechSynthesis.resume();voiceStatus('Dilanjutkan');return;}
-        if(!state.currentBook){voiceStatus('Buka buku terlebih dahulu');return;}
-        speechSynthesis.cancel();voiceState.active=true;voiceState.token++;speakCurrentReaderPage(voiceState.token);
+        if(!state.currentBook) { setVoiceStatus('Buka buku terlebih dahulu'); return; }
+        if(!window.AndroidTTS) { setVoiceStatus('Layanan suara Android tidak tersedia'); return; }
+        if(nativeVoice.paused) { nativeVoice.paused=false; AndroidTTS.resume(); setVoiceStatus('Dilanjutkan'); return; }
+        AndroidTTS.stop();
+        nativeVoice.active=true; nativeVoice.token++;
+        speakBookPage(nativeVoice.token);
       });
-      $('vo-pause').addEventListener('click',()=>{if(voiceState.active){speechSynthesis.pause();voiceState.paused=true;voiceStatus('Dijeda')}});
-      $('vo-stop').addEventListener('click',stopVoiceOver);
-      $('vo-rate').addEventListener('change',e=>{voiceState.rate=Number(e.target.value)||1;if(voiceState.active&&!voiceState.paused){speechSynthesis.cancel();voiceState.token++;speakCurrentReaderPage(voiceState.token)}});
+      $('vo-pause').addEventListener('click',()=>{
+        if(nativeVoice.active) { AndroidTTS.pause(); nativeVoice.paused=true; setVoiceStatus('Dijeda'); }
+      });
+      $('vo-stop').addEventListener('click',stopBookVoice);
+      $('vo-rate').addEventListener('change',e=>{
+        nativeVoice.rate=Number(e.target.value)||1;
+        if(nativeVoice.active && !nativeVoice.paused) {
+          AndroidTTS.stop(); nativeVoice.token++; speakBookPage(nativeVoice.token);
+        }
+      });
 
-</script>
+    })();
+  </script>
+
 </body>
 </html>
