@@ -36,7 +36,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var overlay: WordOverlay
     private lateinit var tts: TextToSpeech
     private val worker = Executors.newSingleThreadExecutor()
-    private var readerMode = false
+    private var readerMode = false\n    private var readerBar: LinearLayout? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
