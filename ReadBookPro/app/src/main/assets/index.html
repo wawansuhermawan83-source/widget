@@ -409,6 +409,16 @@
       pointer-events: none;
     }
 
+    .reader-voice-tools { display:flex; align-items:center; gap:0; flex-shrink:0; }
+    .reader-voice-tools .icon-btn { width:32px; height:36px; border-radius:9px; font-size:14px; font-weight:800; }
+    .voice-rate-compact { max-width:57px; height:32px; border:1px solid rgba(255,255,255,.28); border-radius:8px; background:transparent; color:inherit; font-size:12px; padding:0 2px; }
+    .voice-rate-compact option { color:#1e293b; }
+    @media (max-width:380px) {
+      .reader-voice-tools .icon-btn { width:27px; }
+      .voice-rate-compact { max-width:49px; font-size:11px; }
+      #btn-pdf-mode, #btn-toc { display:none !important; }
+    }
+
     .reader-book-title {
       flex: 1;
       font-size: 14px;
@@ -944,13 +954,21 @@
       <button class="icon-btn" id="btn-appearance" title="Tampilan & Font">
         <span style="font-weight:800;font-size:15px;">Aa</span>
       </button>
+      <div class="reader-voice-tools" aria-label="Kontrol suara">
+        <button class="icon-btn" id="vo-play" title="Putar" aria-label="Putar">▶</button>
+        <button class="icon-btn" id="vo-pause" title="Jeda / Lanjutkan" aria-label="Jeda atau lanjutkan">Ⅱ</button>
+        <button class="icon-btn" id="vo-stop" title="Berhenti" aria-label="Berhenti">■</button>
+        <select id="vo-rate" class="voice-rate-compact" title="Kecepatan suara" aria-label="Kecepatan suara">
+          <option value="0.7">0.7×</option><option value="0.85">0.85×</option><option value="1" selected>1×</option><option value="1.15">1.15×</option><option value="1.3">1.3×</option><option value="1.5">1.5×</option>
+        </select>
+      </div>
     </div>
 
     <div id="reader-stage" class="reader-stage">
       <div id="reader-content-root"></div>
     </div>
 
-    <div id="reader-bottombar" class="reader-bottombar">\n      <div class="voiceover-row"><button id="vo-play">▶ Baca Buku</button><button id="vo-pause">Ⅱ Jeda</button><button id="vo-stop">■ Stop</button><select id="vo-rate" aria-label="Kecepatan suara"><option value="0.8">0.8×</option><option value="1" selected>1×</option><option value="1.15">1.15×</option><option value="1.3">1.3×</option></select><span id="vo-status" class="vo-status">Voice-over siap</span></div>
+    <div id="reader-bottombar" class="reader-bottombar">
       <div class="reader-controls-row">
         <button class="icon-btn" id="btn-prev-page" title="Sebelumnya">
           <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
@@ -1845,11 +1863,26 @@ Selamat membaca! Anda dapat mengatur tema Sepia atau Malam lewat tombol "Aa" di 
       });
 
       // Toggle Reader Bars on empty tap
+      let swipeStart = null;
+      let ignoreReaderClick = false;
       $('reader-stage').addEventListener('pointerdown', (e) => {
         state.pointerDown = { x: e.clientX, y: e.clientY, time: Date.now() };
+        swipeStart = { x:e.clientX, y:e.clientY, id:e.pointerId };
       });
+      $('reader-stage').addEventListener('pointerup', (e) => {
+        if (!swipeStart || swipeStart.id !== e.pointerId) return;
+        const dx=e.clientX-swipeStart.x, dy=e.clientY-swipeStart.y;
+        swipeStart=null;
+        if (Math.abs(dx)>65 && Math.abs(dx)>Math.abs(dy)*1.25) {
+          ignoreReaderClick=true;
+          goToPage(state.currentPage + (dx<0 ? 1 : -1));
+          setTimeout(()=>{ignoreReaderClick=false;},350);
+        }
+      });
+      $('reader-stage').addEventListener('pointercancel',()=>{swipeStart=null;});
 
       $('reader-stage').addEventListener('click', (e) => {
+        if (ignoreReaderClick) return;
         if (e.target.closest('.w-tok')) return;
         const dx = Math.abs(e.clientX - state.pointerDown.x);
         const dy = Math.abs(e.clientY - state.pointerDown.y);
@@ -2148,19 +2181,22 @@ Balas HANYA dalam JSON valid tanpa markdown dengan format:
       }
 
       function speakViaTTS(text, langCode, rate) {
+        if (window.AndroidTTS && AndroidTTS.isReady()) {
+          AndroidTTS.stop();
+          AndroidTTS.speak(String(text), String(langCode || 'en-US'), Number(rate) || 1, 'word-' + Date.now());
+          return;
+        }
         if (!('speechSynthesis' in window)) {
-          showToast('Perangkat tidak mendukung audio suara');
+          showToast('Mesin suara belum tersedia. Periksa Text-to-Speech Android.');
           return;
         }
         window.speechSynthesis.cancel();
         const utter = new SpeechSynthesisUtterance(text);
         utter.lang = langCode;
         utter.rate = rate;
-
         const voices = window.speechSynthesis.getVoices();
         const exact = voices.find(v => v.lang.toLowerCase().startsWith(langCode.split('-')[0].toLowerCase()));
         if (exact) utter.voice = exact;
-
         window.speechSynthesis.speak(utter);
       }
 
@@ -2326,7 +2362,7 @@ Balas HANYA dalam JSON valid tanpa markdown dengan format:
 
       // Native Android TTS: sentence queue supports play, pause, resume and stop.
       const nativeVoice = {active:false, paused:false, token:0, rate:1, chunks:[], index:0, lang:'en-US'};
-      const setVoiceStatus = (message) => { const el=$('vo-status'); if(el) el.textContent=message; };
+      const setVoiceStatus = (message) => { const el=$('vo-status'); if(el) el.title=message; };
       const stopBookVoice = () => {
         nativeVoice.active=false; nativeVoice.paused=false; nativeVoice.token++;
         nativeVoice.chunks=[]; nativeVoice.index=0;
@@ -2337,8 +2373,9 @@ Balas HANYA dalam JSON valid tanpa markdown dengan format:
         const root=$('reader-content-root');
         if(!root) return '';
         const clone=root.cloneNode(true);
-        clone.querySelectorAll('script,style,button,.no-speak,[aria-hidden="true"]').forEach(n=>n.remove());
-        return (clone.innerText || clone.textContent || '').replace(/\\s+/g,' ').trim();
+        clone.querySelectorAll('script,style,button,.no-speak,[aria-hidden="true"],.page-number,.page-break').forEach(n=>n.remove());
+        const pageText = clone.innerText || clone.textContent || '';
+        return pageText.replace(/[\\t\\r]+/g,' ').replace(/\\n{2,}/g,' ').replace(/\\s+/g,' ').trim();
       };
       const speakBookChunk = (token) => {
         if(!nativeVoice.active || nativeVoice.paused || token!==nativeVoice.token) return;
@@ -2388,8 +2425,11 @@ Balas HANYA dalam JSON valid tanpa markdown dengan format:
         loadBookPage(nativeVoice.token);
       });
       $('vo-pause').addEventListener('click',()=>{
-        if(nativeVoice.active && !nativeVoice.paused) {
+        if(!nativeVoice.active) return;
+        if(!nativeVoice.paused) {
           nativeVoice.paused=true; AndroidTTS.pause(); setVoiceStatus('Dijeda');
+        } else {
+          nativeVoice.paused=false; speakBookChunk(nativeVoice.token);
         }
       });
       $('vo-stop').addEventListener('click',stopBookVoice);
