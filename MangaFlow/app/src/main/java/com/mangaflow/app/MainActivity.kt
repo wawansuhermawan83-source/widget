@@ -275,7 +275,7 @@ class MainActivity : Activity() {
             val u = valid(ch) ?: return
             pool.execute {
                 try {
-                    val viewerId = if (URI(u).host.equals(mpHost, true)) Regex("/viewer/(\\\\d+)").find(URI(u).path ?: "")?.groupValues?.get(1) else null
+                    val viewerId = if (URI(u).host.equals(mpHost, true)) Regex("/viewer/(\\d+)").find(URI(u).path ?: "")?.groupValues?.get(1) else null
                     if (viewerId == null) throw IllegalArgumentException("Sumber ini belum mendukung baca online.")
                     val viewer = fields(mpSuccess(mpRequest("manga_viewer_v3?chapter_id=$viewerId&split=no&img_quality=high&clang=eng")), 10).firstOrNull()
                         ?: throw IllegalStateException("Halaman chapter tidak tersedia.")
