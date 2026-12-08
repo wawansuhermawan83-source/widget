@@ -36,7 +36,8 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
     private lateinit var overlay: WordOverlay
     private lateinit var tts: TextToSpeech
     private val worker = Executors.newSingleThreadExecutor()
-    private var readerMode = false\n    private var readerBar: LinearLayout? = null
+    private var readerMode = false
+    private var readerBar: LinearLayout? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -81,7 +82,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
         }
         val field = EditText(this).apply {
             this.hint = "https://contoh-website.com/manga/..."
-            singleLine = true
+            this.setSingleLine(true)
             setTextColor(0xFFFFFFFF.toInt())
             setHintTextColor(0xFF888888.toInt())
         }
