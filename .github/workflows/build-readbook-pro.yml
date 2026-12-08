@@ -33,8 +33,19 @@ jobs:
           test -s pdf.min.js && test -s pdf.worker.min.js && test -s jszip.min.js
       - name: Verify bundled references
         run: |
-          ! grep -q 'cdnjs.cloudflare.com' ReadBookPro/app/src/main/assets/index.html
-          grep -q 'voiceState' ReadBookPro/app/src/main/assets/index.html
+          set -euo pipefail
+          HTML="ReadBookPro/app/src/main/assets/index.html"
+          test -s "$HTML"
+          test -s ReadBookPro/app/src/main/assets/pdf.min.js
+          test -s ReadBookPro/app/src/main/assets/pdf.worker.min.js
+          test -s ReadBookPro/app/src/main/assets/jszip.min.js
+          if grep -Eq 'https?://cdnjs\\.cloudflare\\.com' "$HTML"; then
+            echo "Found remote CDN reference in the app HTML"
+            exit 1
+          fi
+          grep -q 'nativeVoice' "$HTML"
+          grep -q 'AndroidTTS' "$HTML"
+          echo "Local reader libraries and native voice-over bridge verified."
       - name: Build APK
         run: gradle -p ReadBookPro :app:assembleDebug
       - uses: actions/upload-artifact@v4
