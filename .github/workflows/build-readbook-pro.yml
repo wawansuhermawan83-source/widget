@@ -1,4 +1,4 @@
-name: Build ReadBook Pro Native APK
+name: Build ReadBook Pro APK
 
 on:
   workflow_dispatch:
@@ -22,11 +22,24 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
-      - name: Build native APK
+      - name: Vendor reader libraries for offline use
+        run: |
+          mkdir -p ReadBookPro/app/src/main/assets
+          cd ReadBookPro/app/src/main/assets
+          curl -fL --retry 3 https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js -o pdf.min.js
+          curl -fL --retry 3 https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js -o pdf.worker.min.js
+          curl -fL --retry 3 https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css -o pdf_viewer.min.css
+          curl -fL --retry 3 https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js -o jszip.min.js
+          test -s pdf.min.js && test -s pdf.worker.min.js && test -s jszip.min.js
+      - name: Verify bundled references
+        run: |
+          ! grep -q 'cdnjs.cloudflare.com' ReadBookPro/app/src/main/assets/index.html
+          grep -q 'voiceState' ReadBookPro/app/src/main/assets/index.html
+      - name: Build APK
         run: gradle -p ReadBookPro :app:assembleDebug
       - uses: actions/upload-artifact@v4
         with:
-          name: ReadBook-Pro-Native-APK
+          name: ReadBook-Pro-Original-UI-Offline
           path: ReadBookPro/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
