@@ -339,8 +339,8 @@ class MainActivity : Activity() {
         @JavascriptInterface fun deleteDownload(ch: String) {
             pool.execute {
                 try {
-                    val dir = File(root, Integer.toHexString(ch.hashCode()))
-                    if (dir.exists()) dir.deleteRecursively()
+                    val dir = File(root, ch)
+                    if (ch.matches(Regex("[a-f0-9]+")) && dir.exists()) dir.deleteRecursively()
                     call("onDeleted", ch)
                     downloads()
                 } catch (e: Exception) { call("onError", "Gagal menghapus chapter: " + (e.message ?: "error")) }
@@ -350,7 +350,7 @@ class MainActivity : Activity() {
         @JavascriptInterface fun downloads() {
             val a = JSONArray()
             root.listFiles()?.filter { it.isDirectory }?.forEach { dir ->
-                try { a.put(JSONObject(File(dir, "chapter.json").readText())) } catch (_: Exception) { }
+                try { a.put(JSONObject(File(dir, "chapter.json").readText()).put("downloadId", dir.name)) } catch (_: Exception) { }
             }
             call("onDownloads", a.toString())
         }
