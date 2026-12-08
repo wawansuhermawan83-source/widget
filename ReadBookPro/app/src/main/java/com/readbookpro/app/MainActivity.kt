@@ -13,6 +13,12 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import java.util.Locale
+import org.json.JSONObject
+import com.google.mlkit.nl.translate.Translation
+import com.google.mlkit.nl.translate.Translator
+import com.google.mlkit.nl.translate.TranslatorOptions
+import com.google.mlkit.nl.translate.TranslateLanguage
+import com.google.mlkit.common.model.DownloadConditions
 
 class MainActivity : Activity() {
     private lateinit var webView: WebView
@@ -20,6 +26,7 @@ class MainActivity : Activity() {
     private val fileRequestCode = 4107
     private var tts: TextToSpeech? = null
     @Volatile private var ttsReady = false
+    private val translators = mutableMapOf<String, Translator>()
 
     inner class AndroidTtsBridge {
         @JavascriptInterface fun isReady(): Boolean = ttsReady
@@ -47,6 +54,55 @@ class MainActivity : Activity() {
                 webView.evaluateJavascript("window.onNativeTtsResume && window.onNativeTtsResume()", null)
             }
         }
+    }
+
+
+    inner class AndroidTranslateBridge {
+        @JavascriptInterface
+        fun translate(word: String, sentence: String, direction: String, requestId: String) {
+            val source = if (direction == "id-en") TranslateLanguage.INDONESIAN else TranslateLanguage.ENGLISH
+            val target = if (direction == "id-en") TranslateLanguage.ENGLISH else TranslateLanguage.INDONESIAN
+            if (source == null || target == null) {
+                sendTranslation(requestId, "", "", "Pasangan bahasa tidak didukung")
+                return
+            }
+            runOnUiThread {
+                try {
+                    val key = "$source-$target"
+                    val translator = translators.getOrPut(key) {
+                        Translation.getClient(
+                            TranslatorOptions.Builder().setSourceLanguage(source).setTargetLanguage(target).build()
+                        )
+                    }
+                    translator.downloadModelIfNeeded(DownloadConditions.Builder().build())
+                        .addOnSuccessListener {
+                            translator.translate(word)
+                                .addOnSuccessListener { translatedWord ->
+                                    val cleanSentence = sentence.ifBlank { word }
+                                    if (cleanSentence == word) {
+                                        sendTranslation(requestId, translatedWord, "", null)
+                                    } else {
+                                        translator.translate(cleanSentence)
+                                            .addOnSuccessListener { translatedSentence ->
+                                                sendTranslation(requestId, translatedWord, translatedSentence, null)
+                                            }
+                                            .addOnFailureListener { sendTranslation(requestId, translatedWord, "", it.localizedMessage ?: "Terjemahan kalimat gagal") }
+                                    }
+                                }
+                                .addOnFailureListener { sendTranslation(requestId, "", "", it.localizedMessage ?: "Terjemahan gagal") }
+                        }
+                        .addOnFailureListener { sendTranslation(requestId, "", "", it.localizedMessage ?: "Gagal mengunduh model bahasa. Sambungkan internet sekali untuk mengunduh.") }
+                } catch (e: Exception) {
+                    sendTranslation(requestId, "", "", e.localizedMessage ?: "Terjemahan offline gagal")
+                }
+            }
+        }
+    }
+
+    private fun sendTranslation(id: String, word: String, sentence: String, error: String?) {
+        val js = "window.onNativeTranslationResult && window.onNativeTranslationResult(" +
+            "${JSONObject.quote(id)},${JSONObject.quote(word)},${JSONObject.quote(sentence)},${JSONObject.quote(error ?: "")})"
+        runOnUiThread { if (::webView.isInitialized) webView.evaluateJavascript(js, null) }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -81,6 +137,7 @@ class MainActivity : Activity() {
         webView.settings.allowFileAccess = true
         webView.settings.allowContentAccess = true
         webView.addJavascriptInterface(AndroidTtsBridge(), "AndroidTTS")
+        webView.addJavascriptInterface(AndroidTranslateBridge(), "AndroidTranslate")
         webView.webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
                 val url = request?.url?.toString() ?: return false
@@ -132,6 +189,8 @@ class MainActivity : Activity() {
     override fun onDestroy() {
         if (::webView.isInitialized) { webView.stopLoading(); webView.destroy() }
         tts?.stop(); tts?.shutdown(); tts = null
+        translators.values.forEach { it.close() }
+        translators.clear()
         super.onDestroy()
     }
 }
