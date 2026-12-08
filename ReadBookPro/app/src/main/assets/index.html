@@ -2324,11 +2324,12 @@ Balas HANYA dalam JSON valid tanpa markdown dengan format:
         applyReaderTheme();
       });
 
-      // Native Android TTS bridge: reliable offline speech in WebView.
-      const nativeVoice = {active:false, paused:false, token:0, rate:1, page:0};
+      // Native Android TTS: sentence queue supports play, pause, resume and stop.
+      const nativeVoice = {active:false, paused:false, token:0, rate:1, chunks:[], index:0, lang:'en-US'};
       const setVoiceStatus = (message) => { const el=$('vo-status'); if(el) el.textContent=message; };
       const stopBookVoice = () => {
         nativeVoice.active=false; nativeVoice.paused=false; nativeVoice.token++;
+        nativeVoice.chunks=[]; nativeVoice.index=0;
         if(window.AndroidTTS) AndroidTTS.stop();
         setVoiceStatus('Dihentikan');
       };
@@ -2339,43 +2340,65 @@ Balas HANYA dalam JSON valid tanpa markdown dengan format:
         clone.querySelectorAll('script,style,button,.no-speak,[aria-hidden="true"]').forEach(n=>n.remove());
         return (clone.innerText || clone.textContent || '').replace(/\\s+/g,' ').trim();
       };
-      window.onNativeTtsDone = (token) => {
-        if(!nativeVoice.active || Number(token)!==nativeVoice.token) return;
-        if(state.currentPage < state.totalPages) {
-          goToPage(state.currentPage+1);
-          setTimeout(()=>speakBookPage(nativeVoice.token),650);
-        } else {
-          nativeVoice.active=false;
-          setVoiceStatus('Buku selesai dibaca');
+      const speakBookChunk = (token) => {
+        if(!nativeVoice.active || nativeVoice.paused || token!==nativeVoice.token) return;
+        if(nativeVoice.index>=nativeVoice.chunks.length) {
+          if(state.currentPage < state.totalPages) {
+            goToPage(state.currentPage+1);
+            setTimeout(()=>loadBookPage(token),650);
+          } else {
+            nativeVoice.active=false;
+            setVoiceStatus('Buku selesai dibaca');
+          }
+          return;
         }
+        const chunk=nativeVoice.chunks[nativeVoice.index];
+        AndroidTTS.speak(chunk,nativeVoice.lang,nativeVoice.rate,String(token));
+        setVoiceStatus('Membaca halaman '+state.currentPage+'/'+state.totalPages+' • '+(nativeVoice.index+1)+'/'+nativeVoice.chunks.length);
       };
-      const speakBookPage = (token) => {
+      const loadBookPage = (token) => {
         if(!nativeVoice.active || token!==nativeVoice.token) return;
         const text=getBookPageText();
         if(!text) { nativeVoice.active=false; setVoiceStatus('Halaman ini tidak memiliki teks'); return; }
-        if(!window.AndroidTTS) { nativeVoice.active=false; setVoiceStatus('Layanan suara Android tidak tersedia'); return; }
-        AndroidTTS.speak(text,'en-US',nativeVoice.rate,String(token));
-        setVoiceStatus('Membaca halaman '+state.currentPage+'/'+state.totalPages);
+        nativeVoice.chunks=text.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [text];
+        nativeVoice.chunks=nativeVoice.chunks.map(x=>x.trim()).filter(Boolean);
+        nativeVoice.index=0;
+        speakBookChunk(token);
+      };
+      window.onNativeTtsDone = (token) => {
+        if(!nativeVoice.active || Number(token)!==nativeVoice.token || nativeVoice.paused) return;
+        nativeVoice.index++;
+        speakBookChunk(nativeVoice.token);
+      };
+      window.onNativeTtsError = (token,message) => {
+        if(Number(token)===nativeVoice.token) { nativeVoice.active=false; setVoiceStatus(message || 'Suara gagal'); }
+      };
+      window.onNativeTtsResume = () => {
+        if(nativeVoice.active && nativeVoice.paused) {
+          nativeVoice.paused=false;
+          speakBookChunk(nativeVoice.token);
+        }
       };
       $('vo-play').addEventListener('click',()=>{
         if(!state.currentBook) { setVoiceStatus('Buka buku terlebih dahulu'); return; }
-        if(!window.AndroidTTS) { setVoiceStatus('Layanan suara Android tidak tersedia'); return; }
-        if(nativeVoice.paused) { nativeVoice.paused=false; AndroidTTS.resume(); setVoiceStatus('Dilanjutkan'); return; }
+        if(!window.AndroidTTS || !AndroidTTS.isReady()) { setVoiceStatus('Mesin suara Android belum siap'); return; }
+        if(nativeVoice.paused) { AndroidTTS.resume(); return; }
         AndroidTTS.stop();
-        nativeVoice.active=true; nativeVoice.token++;
-        speakBookPage(nativeVoice.token);
+        nativeVoice.active=true; nativeVoice.paused=false; nativeVoice.token++;
+        loadBookPage(nativeVoice.token);
       });
       $('vo-pause').addEventListener('click',()=>{
-        if(nativeVoice.active) { AndroidTTS.pause(); nativeVoice.paused=true; setVoiceStatus('Dijeda'); }
+        if(nativeVoice.active && !nativeVoice.paused) {
+          nativeVoice.paused=true; AndroidTTS.pause(); setVoiceStatus('Dijeda');
+        }
       });
       $('vo-stop').addEventListener('click',stopBookVoice);
       $('vo-rate').addEventListener('change',e=>{
         nativeVoice.rate=Number(e.target.value)||1;
         if(nativeVoice.active && !nativeVoice.paused) {
-          AndroidTTS.stop(); nativeVoice.token++; speakBookPage(nativeVoice.token);
+          AndroidTTS.stop(); nativeVoice.token++; speakBookChunk(nativeVoice.token);
         }
       });
-
     })();
   </script>
 
