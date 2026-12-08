@@ -8,7 +8,6 @@ import android.os.Bundle
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.view.Gravity
-import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
@@ -20,10 +19,8 @@ import com.tom_roush.pdfbox.android.PDFBoxResourceLoader
 import com.tom_roush.pdfbox.pdmodel.PDDocument
 import com.tom_roush.pdfbox.text.PDFTextStripper
 import java.io.BufferedReader
-import java.io.InputStreamReader
 import java.util.Locale
 import java.util.zip.ZipInputStream
-import org.xml.parsers.DocumentBuilderFactory
 
 class MainActivity : ComponentActivity(), TextToSpeech.OnInitListener {
     private lateinit var titleView: TextView
