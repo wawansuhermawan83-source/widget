@@ -1,0 +1,2324 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#1e5f5b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>ReadBook Pro</title>
+
+  <!-- Simple Book SVG App Icon -->
+  <link id="app-favicon" rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='28' fill='%231e5f5b'/%3E%3Cpath d='M36 30h44c6.6 0 12 5.4 12 12v56H42c-3.3 0-6 2.7-6 6V30z' fill='%23ffffff'/%3E%3Cpath d='M36 92c0-3.3 2.7-6 6-6h50v12H42c-3.3 0-6-2.7-6-6z' fill='%23d4ece9'/%3E%3Cpath d='M62 30h14v28l-7-5-7 5V30z' fill='%23f59e0b'/%3E%3C/svg%3E" />
+
+  <!-- PDF.js 3.11.174 & JSZip for EPUB -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf_viewer.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+  <style>
+    :root {
+      --primary: #1e5f5b;
+      --primary-dark: #154643;
+      --primary-light: #e6f2f1;
+      --accent: #f59e0b;
+      --bg: #f4f6f8;
+      --surface: #ffffff;
+      --text: #1e293b;
+      --text-muted: #64748b;
+      --border: #e2e8f0;
+      --shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+      --radius: 14px;
+
+      /* Reader theme variables */
+      --reader-bg: #ffffff;
+      --reader-text: #1f2937;
+      --reader-font: Georgia, "Times New Roman", serif;
+      --reader-size: 18px;
+      --reader-line: 1.7;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+    }
+
+    button {
+      font-family: inherit;
+      cursor: pointer;
+      border: none;
+      background: none;
+      color: inherit;
+    }
+
+    .hidden { display: none !important; }
+
+    /* ================= APP SHELL (READERA STYLE) ================= */
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      width: 100%;
+    }
+
+    .top-header {
+      background: var(--primary);
+      color: #fff;
+      padding: 14px 16px;
+      padding-top: calc(14px + env(safe-area-inset-top));
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.12);
+      z-index: 10;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 19px;
+      letter-spacing: 0.2px;
+    }
+
+    .brand svg {
+      width: 28px;
+      height: 28px;
+      flex-shrink: 0;
+    }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.15s;
+    }
+    .icon-btn:active { background: rgba(255,255,255,0.18); }
+
+    .main-content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px 14px 86px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .bottom-nav {
+      display: flex;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding-bottom: env(safe-area-inset-bottom);
+      height: calc(60px + env(safe-area-inset-bottom));
+      z-index: 10;
+    }
+
+    .nav-item {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .nav-item.active {
+      color: var(--primary);
+    }
+
+    .nav-item svg {
+      width: 22px;
+      height: 22px;
+    }
+
+    /* ================= LIBRARY VIEW ================= */
+    .quick-banner {
+      background: linear-gradient(135deg, var(--primary) 0%, #2a7b76 100%);
+      color: #fff;
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      box-shadow: var(--shadow);
+    }
+
+    .quick-banner h3 { margin: 0 0 4px; font-size: 15px; }
+    .quick-banner p { margin: 0; font-size: 12px; opacity: 0.9; line-height: 1.4; }
+
+    .btn-pill {
+      background: #fff;
+      color: var(--primary-dark);
+      font-weight: 700;
+      font-size: 12px;
+      padding: 9px 14px;
+      border-radius: 999px;
+      white-space: nowrap;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+    }
+
+    .section-title {
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--text-muted);
+      margin: 6px 2px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .book-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .book-card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 12px;
+      display: flex;
+      gap: 12px;
+      align-items: center;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.05);
+      border: 1px solid var(--border);
+      transition: transform 0.12s;
+    }
+    .book-card:active { transform: scale(0.99); }
+
+    .book-cover {
+      width: 54px;
+      height: 74px;
+      border-radius: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      color: #fff;
+      font-weight: 800;
+      font-size: 12px;
+      flex-shrink: 0;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.14);
+    }
+
+    .cover-pdf { background: linear-gradient(155deg, #dc2626, #991b1b); }
+    .cover-epub { background: linear-gradient(155deg, #0d9488, #115e59); }
+    .cover-txt { background: linear-gradient(155deg, #2563eb, #1e40af); }
+    .cover-other { background: linear-gradient(155deg, #7c3aed, #5b21b6); }
+
+    .book-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .book-title {
+      font-weight: 700;
+      font-size: 15px;
+      margin-bottom: 3px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .book-meta {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-bottom: 8px;
+    }
+
+    .progress-track {
+      height: 5px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 4px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--primary);
+      border-radius: 999px;
+    }
+
+    .progress-label {
+      font-size: 11px;
+      color: var(--text-muted);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .book-del-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      color: #94a3b8;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .book-del-btn:active { background: #fee2e2; color: #dc2626; }
+
+    .fab-add {
+      position: fixed;
+      right: 18px;
+      bottom: calc(76px + env(safe-area-inset-bottom));
+      background: var(--primary);
+      color: #fff;
+      height: 54px;
+      padding: 0 20px;
+      border-radius: 999px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 14px;
+      box-shadow: 0 6px 20px rgba(30, 95, 91, 0.4);
+      z-index: 20;
+    }
+    .fab-add:active { transform: scale(0.96); }
+
+    .empty-state {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--text-muted);
+    }
+    .empty-state svg {
+      width: 56px;
+      height: 56px;
+      opacity: 0.35;
+      margin-bottom: 10px;
+    }
+
+    /* ================= VOCAB & SETTINGS ================= */
+    .vocab-card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 14px;
+      border: 1px solid var(--border);
+      margin-bottom: 10px;
+    }
+    .vocab-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+    }
+    .vocab-word { font-weight: 800; font-size: 16px; color: var(--primary); }
+    .vocab-meaning { font-weight: 600; font-size: 14px; margin-bottom: 6px; }
+    .vocab-ctx { font-size: 12px; color: var(--text-muted); font-style: italic; line-height: 1.45; }
+
+    .setting-card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 16px;
+      border: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+    .setting-card h4 { margin: 0 0 8px; font-size: 15px; }
+    .setting-card p { margin: 0 0 10px; font-size: 13px; color: var(--text-muted); line-height: 1.5; }
+
+    .input-field {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      font-size: 14px;
+      margin-bottom: 10px;
+      background: #f8fafc;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+      padding: 11px 16px;
+      border-radius: 10px;
+      font-weight: 700;
+      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .toggle-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 0;
+      font-size: 14px;
+      font-weight: 500;
+    }
+
+    /* ================= READER VIEW (READERA STYLE) ================= */
+    .reader-view {
+      position: fixed;
+      inset: 0;
+      background: var(--reader-bg);
+      color: var(--reader-text);
+      display: flex;
+      flex-direction: column;
+      z-index: 50;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    .reader-topbar {
+      position: absolute;
+      top: 0; left: 0; right: 0;
+      background: rgba(24, 24, 27, 0.94);
+      backdrop-filter: blur(8px);
+      color: #fff;
+      padding: 10px 10px;
+      padding-top: calc(10px + env(safe-area-inset-top));
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      z-index: 60;
+      transition: transform 0.22s ease, opacity 0.22s ease;
+    }
+
+    .reader-topbar.bars-hidden {
+      transform: translateY(-100%);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .reader-book-title {
+      flex: 1;
+      font-size: 14px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .reader-bottombar {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      background: rgba(24, 24, 27, 0.94);
+      backdrop-filter: blur(8px);
+      color: #fff;
+      padding: 10px 14px;
+      padding-bottom: calc(12px + env(safe-area-inset-bottom));
+      z-index: 60;
+      transition: transform 0.22s ease, opacity 0.22s ease;
+    }
+
+    .reader-bottombar.bars-hidden {
+      transform: translateY(100%);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .reader-controls-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .page-slider {
+      flex: 1;
+      accent-color: #2dd4bf;
+    }
+
+    .page-indicator {
+      font-size: 12px;
+      min-width: 72px;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .reader-stage {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: auto;
+      padding: 58px 18px 72px;
+      -webkit-overflow-scrolling: touch;
+      position: relative;
+    }
+
+    /* Text content (EPUB, TXT, PDF Reflow) */
+    .text-reader-content {
+      max-width: 700px;
+      margin: 0 auto;
+      font-family: var(--reader-font);
+      font-size: var(--reader-size);
+      line-height: var(--reader-line);
+      word-wrap: break-word;
+    }
+
+    .text-reader-content p {
+      margin: 0 0 0.95em;
+      text-align: justify;
+    }
+
+    .text-reader-content h1,
+    .text-reader-content h2,
+    .text-reader-content h3 {
+      line-height: 1.3;
+      margin: 1.1em 0 0.5em;
+    }
+
+    .text-reader-content img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 6px;
+      display: block;
+      margin: 12px auto;
+    }
+
+    .w-tok {
+      border-radius: 4px;
+      padding: 0 1px;
+      transition: background 0.12s;
+      cursor: pointer;
+    }
+    .w-tok.active-word {
+      background: rgba(245, 158, 11, 0.35);
+      box-shadow: 0 2px 0 #f59e0b;
+    }
+
+    /* PDF Canvas + Selectable TextLayer */
+    .pdf-page-wrapper {
+      position: relative;
+      margin: 0 auto;
+      box-shadow: 0 2px 14px rgba(0,0,0,0.16);
+      background: #fff;
+    }
+
+    .pdf-page-wrapper canvas {
+      display: block;
+    }
+
+    .pdf-page-wrapper .textLayer {
+      opacity: 1;
+      mix-blend-mode: multiply;
+    }
+    .pdf-page-wrapper .textLayer span {
+      color: transparent;
+      cursor: pointer;
+    }
+    .pdf-page-wrapper .textLayer ::selection {
+      background: rgba(245, 158, 11, 0.42);
+    }
+
+    .pdf-tap-hint {
+      text-align: center;
+      font-size: 11px;
+      color: var(--text-muted);
+      margin: 0 auto 10px;
+      padding: 5px 10px;
+      background: rgba(100,116,139,0.12);
+      border-radius: 999px;
+      width: fit-content;
+    }
+
+    /* Floating Translate Selection Pill */
+    .floating-sel-btn {
+      position: fixed;
+      bottom: calc(80px + env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--primary);
+      color: #fff;
+      padding: 10px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 6px 20px rgba(0,0,0,0.3);
+      z-index: 80;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* ================= BOTTOM SHEETS (TRANSLATOR & APPEARANCE & TOC) ================= */
+    .sheet-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.45);
+      z-index: 90;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .bottom-sheet {
+      width: 100%;
+      max-width: 560px;
+      background: var(--surface);
+      color: var(--text);
+      border-radius: 20px 20px 0 0;
+      padding: 12px 18px calc(20px + env(safe-area-inset-bottom));
+      max-height: 82vh;
+      overflow-y: auto;
+      box-shadow: 0 -8px 30px rgba(0,0,0,0.22);
+      animation: slideUp 0.2s ease-out;
+    }
+
+    @keyframes slideUp {
+      from { transform: translateY(30px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .sheet-handle {
+      width: 40px;
+      height: 4px;
+      background: #cbd5e1;
+      border-radius: 999px;
+      margin: 0 auto 12px;
+    }
+
+    .tr-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+
+    .tr-word-box h2 {
+      margin: 0;
+      font-size: 22px;
+      color: var(--primary);
+      word-break: break-word;
+    }
+
+    .tr-phonetic-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-top: 4px;
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .ipa-badge {
+      background: var(--primary-light);
+      color: var(--primary-dark);
+      padding: 2px 8px;
+      border-radius: 6px;
+      font-family: "Lucida Sans Unicode", sans-serif;
+      font-weight: 600;
+    }
+
+    .lang-switch-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: #f1f5f9;
+      border-radius: 10px;
+      padding: 6px 10px;
+      margin-bottom: 12px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .lang-swap-btn {
+      background: #fff;
+      border: 1px solid #cbd5e1;
+      padding: 4px 10px;
+      border-radius: 8px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    .audio-bar {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .audio-btn {
+      background: var(--primary-light);
+      color: var(--primary-dark);
+      padding: 8px 13px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .audio-btn:active { background: #cde5e2; }
+
+    .tr-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+
+    .tr-box-label {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .tr-main-meaning {
+      font-size: 18px;
+      font-weight: 800;
+      color: #0f172a;
+      line-height: 1.35;
+    }
+
+    .tr-note {
+      font-size: 13px;
+      color: #334155;
+      margin-top: 6px;
+      line-height: 1.45;
+    }
+
+    .ctx-sentence {
+      font-size: 13px;
+      line-height: 1.5;
+      color: #334155;
+    }
+
+    .dict-meanings {
+      font-size: 13px;
+      line-height: 1.5;
+      color: #334155;
+    }
+    .dict-pos {
+      display: inline-block;
+      background: #e2e8f0;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 1px 7px;
+      border-radius: 5px;
+      margin-right: 6px;
+    }
+
+    /* Appearance Controls */
+    .theme-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+    .theme-chip {
+      padding: 10px 6px;
+      border-radius: 10px;
+      font-size: 12px;
+      font-weight: 700;
+      border: 2px solid transparent;
+      text-align: center;
+    }
+    .theme-chip.selected { border-color: var(--primary); }
+
+    .stepper-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .stepper-btns {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .step-btn {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: #f1f5f9;
+      font-weight: 800;
+      font-size: 16px;
+    }
+
+    .toc-item {
+      padding: 12px 10px;
+      border-bottom: 1px solid var(--border);
+      font-size: 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .toc-item.current { color: var(--primary); font-weight: 700; }
+
+    .toast {
+      position: fixed;
+      top: 72px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: #1e293b;
+      color: #fff;
+      padding: 9px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 120;
+      box-shadow: 0 4px 16px rgba(0,0,0,0.25);
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ================= MAIN SHELL ================= -->
+  <div id="app-shell" class="app-shell">
+    <header class="top-header">
+      <div class="brand">
+        <!-- Simple Minimalist Book Icon -->
+        <svg viewBox="0 0 128 128" xmlns="http://www.w3.org/2000/svg">
+          <rect width="128" height="128" rx="28" fill="#154643"/>
+          <path d="M34 28h46c6.6 0 12 5.4 12 12v58H40c-3.3 0-6 2.7-6 6V28z" fill="#ffffff"/>
+          <path d="M34 92c0-3.3 2.7-6 6-6h52v14H40c-3.3 0-6-2.7-6-6z" fill="#cce7e4"/>
+          <path d="M62 28h15v29l-7.5-5.5L62 57V28z" fill="#f59e0b"/>
+        </svg>
+        <span>ReadBook Pro</span>
+      </div>
+      <div class="header-actions">
+        <button class="icon-btn" id="btn-header-add" title="Buka File Buku">
+          <svg width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path d="M12 5v14M5 12h14" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- TAB 1: PUSTAKA / LIBRARY -->
+    <main id="tab-library" class="main-content">
+      <div class="quick-banner">
+        <div>
+          <h3>Baca &amp; Terjemahkan Seketika</h3>
+          <p>Ketuk atau blok kata di PDF, EPUB, atau TXT. Inggris ⇄ Indonesia sesuai konteks buku + audio pelafalan.</p>
+        </div>
+        <button class="btn-pill" id="btn-open-demo">Buku Contoh</button>
+      </div>
+
+      <div class="section-title">
+        <span>Pustaka Saya</span>
+        <span id="book-count-label">0 Buku</span>
+      </div>
+
+      <div id="book-list" class="book-list"></div>
+
+      <div id="library-empty" class="empty-state hidden">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+        </svg>
+        <p><strong>Belum ada buku dibuka</strong><br/>Tekan tombol <b>+ Buka Buku</b> untuk memilih file PDF, EPUB, atau TXT dari HP Samsung Anda.</p>
+      </div>
+    </main>
+
+    <!-- TAB 2: KOSAKATA TERSIMPAN -->
+    <main id="tab-vocab" class="main-content hidden">
+      <div class="section-title">
+        <span>Kosakata Tersimpan</span>
+        <span id="vocab-count-label">0 Kata</span>
+      </div>
+      <div id="vocab-list"></div>
+      <div id="vocab-empty" class="empty-state hidden">
+        <p>Belum ada kosakata tersimpan.<br/>Saat menerjemahkan kata di buku, tekan tombol <b>Simpan Kata</b> untuk mengumpulkannya di sini.</p>
+      </div>
+    </main>
+
+    <!-- TAB 3: PENGATURAN -->
+    <main id="tab-settings" class="main-content hidden">
+      <div class="setting-card">
+        <h4>Terjemahan AI Sesuai Konteks Buku (Opsional)</h4>
+        <p>Secara bawaan, aplikasi langsung menerjemahkan kata &amp; kalimat konteks tanpa perlu API Key. Jika ingin analisis makna <b>super akurat ala guru bahasa</b> menggunakan AI Gemini (Gratis di Google AI Studio), masukkan API Key Anda di bawah:</p>
+        <input type="password" id="input-gemini-key" class="input-field" placeholder="Tempel Gemini API Key (AIza...)" />
+        <button class="btn-primary" id="btn-save-key">Simpan API Key</button>
+      </div>
+
+      <div class="setting-card">
+        <h4>Preferensi Terjemahan &amp; Audio</h4>
+        <div class="toggle-row">
+          <span>Terjemahkan otomatis saat blok teks</span>
+          <input type="checkbox" id="chk-auto-select" checked style="width:20px;height:20px;accent-color:var(--primary);" />
+        </div>
+        <div class="toggle-row">
+          <span>Arah Terjemahan Default</span>
+          <select id="sel-default-dir" style="padding:6px 10px;border-radius:8px;border:1px solid #cbd5e1;">
+            <option value="auto">Otomatis (EN ⇄ ID)</option>
+            <option value="en-id">Inggris → Indonesia</option>
+            <option value="id-en">Indonesia → Inggris</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="setting-card">
+        <h4>Format File Didukung</h4>
+        <p><b>PDF</b> (Halaman asli &amp; Mode Teks Nyaman), <b>EPUB</b> (E-Book lengkap dengan daftar bab &amp; gambar), <b>TXT</b>, <b>MD</b>, <b>HTML</b>, dan <b>FB2</b>.</p>
+      </div>
+    </main>
+
+    <!-- BOTTOM NAVIGATION -->
+    <nav class="bottom-nav">
+      <button class="nav-item active" data-tab="library">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/>
+          <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/>
+        </svg>
+        <span>Pustaka</span>
+      </button>
+      <button class="nav-item" data-tab="vocab">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"/>
+        </svg>
+        <span>Kosakata</span>
+      </button>
+      <button class="nav-item" data-tab="settings">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+        <span>Pengaturan</span>
+      </button>
+    </nav>
+
+    <button class="fab-add" id="btn-fab-add">
+      <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+        <path d="M12 5v14M5 12h14" stroke-linecap="round"/>
+      </svg>
+      <span>Buka Buku</span>
+    </button>
+
+    <input type="file" id="file-picker" class="hidden" accept=".pdf,.epub,.txt,.md,.html,.htm,.fb2" />
+  </div>
+
+  <!-- ================= READER VIEW ================= -->
+  <div id="reader-view" class="reader-view hidden">
+    <div id="reader-topbar" class="reader-topbar">
+      <button class="icon-btn" id="btn-close-reader" title="Kembali">
+        <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path d="M15 18l-6-6 6-6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+      <div id="reader-book-title" class="reader-book-title">Judul Buku</div>
+      <button class="icon-btn hidden" id="btn-pdf-mode" title="Ubah Mode Teks PDF">
+        <svg width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path d="M4 6h16M4 12h10M4 18h14" stroke-linecap="round"/>
+        </svg>
+      </button>
+      <button class="icon-btn hidden" id="btn-toc" title="Daftar Isi">
+        <svg width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" stroke-linecap="round"/>
+        </svg>
+      </button>
+      <button class="icon-btn" id="btn-appearance" title="Tampilan & Font">
+        <span style="font-weight:800;font-size:15px;">Aa</span>
+      </button>
+    </div>
+
+    <div id="reader-stage" class="reader-stage">
+      <div id="reader-content-root"></div>
+    </div>
+
+    <div id="reader-bottombar" class="reader-bottombar">
+      <div class="reader-controls-row">
+        <button class="icon-btn" id="btn-prev-page" title="Sebelumnya">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path d="M15 18l-6-6 6-6" stroke-linecap="round"/>
+          </svg>
+        </button>
+        <input type="range" id="page-slider" class="page-slider" min="1" max="1" value="1" />
+        <span id="page-indicator" class="page-indicator">1 / 1</span>
+        <button class="icon-btn" id="btn-next-page" title="Berikutnya">
+          <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path d="M9 18l6-6-6-6" stroke-linecap="round"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- FLOATING TRANSLATE SELECTION BUTTON -->
+  <button id="floating-sel-btn" class="floating-sel-btn hidden">
+    <span>Terjemahkan Pilihan</span>
+  </button>
+
+  <!-- ================= TRANSLATOR BOTTOM SHEET ================= -->
+  <div id="translator-backdrop" class="sheet-backdrop hidden">
+    <div class="bottom-sheet" id="translator-sheet">
+      <div class="sheet-handle"></div>
+
+      <div class="tr-header">
+        <div class="tr-word-box">
+          <h2 id="tr-word">word</h2>
+          <div class="tr-phonetic-row">
+            <span id="tr-ipa" class="ipa-badge hidden">/wɜːrd/</span>
+            <span id="tr-syllable"></span>
+          </div>
+        </div>
+        <div style="display:flex;gap:6px;">
+          <button id="btn-save-vocab" class="audio-btn" title="Simpan ke Kosakata">★ Simpan</button>
+          <button id="btn-close-tr" class="icon-btn" style="background:#f1f5f9;">✕</button>
+        </div>
+      </div>
+
+      <div class="lang-switch-bar">
+        <span id="tr-dir-label">Inggris → Indonesia</span>
+        <button id="btn-swap-lang" class="lang-swap-btn">⇄ Tukar Bahasa</button>
+      </div>
+
+      <div class="audio-bar">
+        <button id="btn-play-normal" class="audio-btn">🔊 Ucapkan Kata</button>
+        <button id="btn-play-slow" class="audio-btn">🐢 Pelan (0.7x)</button>
+        <button id="btn-play-sentence" class="audio-btn">▶ Baca Kalimat</button>
+      </div>
+
+      <div class="tr-box">
+        <div class="tr-box-label">
+          <span>Makna Sesuai Konteks Buku</span>
+          <span id="tr-engine-badge" style="color:var(--primary);">Standar</span>
+        </div>
+        <div id="tr-main-meaning" class="tr-main-meaning">Menerjemahkan...</div>
+        <div id="tr-context-note" class="tr-note hidden"></div>
+      </div>
+
+      <div class="tr-box">
+        <div class="tr-box-label"><span>Kalimat Di Dalam Buku</span></div>
+        <div id="tr-ctx-original" class="ctx-sentence"></div>
+        <div id="tr-ctx-translated" class="ctx-sentence" style="margin-top:6px;font-weight:600;color:var(--primary-dark);"></div>
+      </div>
+
+      <div id="tr-dict-box" class="tr-box hidden">
+        <div class="tr-box-label"><span>Kamus &amp; Ragam Arti Lain</span></div>
+        <div id="tr-dict-meanings" class="dict-meanings"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= APPEARANCE BOTTOM SHEET ================= -->
+  <div id="appearance-backdrop" class="sheet-backdrop hidden">
+    <div class="bottom-sheet">
+      <div class="sheet-handle"></div>
+      <h3 style="margin:0 0 12px;font-size:16px;">Tampilan Membaca</h3>
+
+      <div class="theme-grid">
+        <button class="theme-chip" data-theme="light" style="background:#ffffff;color:#111;border-color:#cbd5e1;">Siang</button>
+        <button class="theme-chip" data-theme="sepia" style="background:#f5ecd7;color:#433422;">Sepia</button>
+        <button class="theme-chip" data-theme="dark" style="background:#1e293b;color:#e2e8f0;">Malam</button>
+        <button class="theme-chip" data-theme="amoled" style="background:#000000;color:#d4d4d8;">AMOLED</button>
+      </div>
+
+      <div class="stepper-row">
+        <span>Ukuran Teks</span>
+        <div class="stepper-btns">
+          <button class="step-btn" id="btn-font-dec">A-</button>
+          <span id="lbl-font-size" style="min-width:34px;text-align:center;font-weight:700;">18</span>
+          <button class="step-btn" id="btn-font-inc">A+</button>
+        </div>
+      </div>
+
+      <div class="stepper-row">
+        <span>Jenis Huruf</span>
+        <div class="stepper-btns">
+          <button class="step-btn" id="btn-font-serif" style="width:auto;padding:0 12px;font-family:Georgia,serif;">Serif</button>
+          <button class="step-btn" id="btn-font-sans" style="width:auto;padding:0 12px;">Sans</button>
+        </div>
+      </div>
+
+      <div class="stepper-row" style="border:none;">
+        <span>Jarak Baris</span>
+        <div class="stepper-btns">
+          <button class="step-btn" id="btn-line-dec">-</button>
+          <span id="lbl-line-height" style="min-width:34px;text-align:center;font-weight:700;">1.7</span>
+          <button class="step-btn" id="btn-line-inc">+</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= TOC BOTTOM SHEET ================= -->
+  <div id="toc-backdrop" class="sheet-backdrop hidden">
+    <div class="bottom-sheet">
+      <div class="sheet-handle"></div>
+      <h3 style="margin:0 0 10px;font-size:16px;">Daftar Bab</h3>
+      <div id="toc-list"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script>
+    (() => {
+      // ================= PWA MANIFEST WITH BOOK ICON =================
+      try {
+        const svgIcon = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128"><rect width="128" height="128" rx="28" fill="#1e5f5b"/><path d="M34 28h46c6.6 0 12 5.4 12 12v58H40c-3.3 0-6 2.7-6 6V28z" fill="#ffffff"/><path d="M34 92c0-3.3 2.7-6 6-6h52v14H40c-3.3 0-6-2.7-6-6z" fill="#cce7e4"/><path d="M62 28h15v29l-7.5-5.5L62 57V28z" fill="#f59e0b"/></svg>`;
+        const iconUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgIcon);
+        const manifest = {
+          name: 'ReadBook Pro',
+          short_name: 'ReadBook',
+          start_url: '.',
+          display: 'standalone',
+          background_color: '#f4f6f8',
+          theme_color: '#1e5f5b',
+          icons: [{ src: iconUrl, sizes: '192x192', type: 'image/svg+xml' }]
+        };
+        const mLink = document.createElement('link');
+        mLink.rel = 'manifest';
+        mLink.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], { type: 'application/json' }));
+        document.head.appendChild(mLink);
+      } catch (_) {}
+
+      // Configure PDF.js worker
+      if (window.pdfjsLib) {
+        pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+      }
+
+      // ================= STATE & STORAGE =================
+      const DB_NAME = 'ReadBookProDB';
+      const DB_VERSION = 1;
+      let db = null;
+
+      const settings = {
+        geminiKey: localStorage.getItem('rb_gemini_key') || '',
+        autoSelect: localStorage.getItem('rb_auto_select') !== 'false',
+        defaultDir: localStorage.getItem('rb_default_dir') || 'auto',
+        theme: localStorage.getItem('rb_theme') || 'light',
+        fontSize: parseInt(localStorage.getItem('rb_font_size') || '18', 10),
+        fontFamily: localStorage.getItem('rb_font_family') || 'serif',
+        lineHeight: parseFloat(localStorage.getItem('rb_line_height') || '1.7')
+      };
+
+      const state = {
+        books: [],
+        vocab: [],
+        currentBook: null,
+        pdfDoc: null,
+        pdfReflowMode: false,
+        epubChapters: [], // [{ title, html }]
+        textPages: [],    // [htmlString]
+        currentPage: 1,
+        totalPages: 1,
+        barsVisible: true,
+        activeTr: null,   // { word, sentence, dir, meaning, ipa, audioUrl }
+        pointerDown: { x: 0, y: 0, time: 0 }
+      };
+
+      // ================= DOM HELPERS =================
+      const $ = (id) => document.getElementById(id);
+      function showToast(msg) {
+        const t = $('toast');
+        t.textContent = msg;
+        t.classList.remove('hidden');
+        clearTimeout(t._timer);
+        t._timer = setTimeout(() => t.classList.add('hidden'), 2600);
+      }
+
+      function escapeHtml(str) {
+        return String(str || '').replace(/[&<>"']/g, s => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        }[s]));
+      }
+
+      // ================= INDEXEDDB =================
+      function openDB() {
+        return new Promise((resolve, reject) => {
+          const req = indexedDB.open(DB_NAME, DB_VERSION);
+          req.onupgradeneeded = (e) => {
+            const d = e.target.result;
+            if (!d.objectStoreNames.contains('books')) {
+              d.createObjectStore('books', { keyPath: 'id' });
+            }
+            if (!d.objectStoreNames.contains('vocab')) {
+              d.createObjectStore('vocab', { keyPath: 'id' });
+            }
+          };
+          req.onsuccess = () => { db = req.result; resolve(db); };
+          req.onerror = () => reject(req.error);
+        });
+      }
+
+      function dbGetAll(store) {
+        return new Promise((resolve) => {
+          if (!db) return resolve([]);
+          const tx = db.transaction(store, 'readonly');
+          const req = tx.objectStore(store).getAll();
+          req.onsuccess = () => resolve(req.result || []);
+          req.onerror = () => resolve([]);
+        });
+      }
+
+      function dbPut(store, obj) {
+        return new Promise((resolve) => {
+          if (!db) return resolve();
+          const tx = db.transaction(store, 'readwrite');
+          tx.objectStore(store).put(obj);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        });
+      }
+
+      function dbDelete(store, id) {
+        return new Promise((resolve) => {
+          if (!db) return resolve();
+          const tx = db.transaction(store, 'readwrite');
+          tx.objectStore(store).delete(id);
+          tx.oncomplete = () => resolve();
+          tx.onerror = () => resolve();
+        });
+      }
+
+      // ================= NAVIGATION TABS =================
+      document.querySelectorAll('.nav-item').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const tab = btn.dataset.tab;
+          document.querySelectorAll('.nav-item').forEach(b => b.classList.toggle('active', b === btn));
+          $('tab-library').classList.toggle('hidden', tab !== 'library');
+          $('tab-vocab').classList.toggle('hidden', tab !== 'vocab');
+          $('tab-settings').classList.toggle('hidden', tab !== 'settings');
+          $('btn-fab-add').classList.toggle('hidden', tab !== 'library');
+        });
+      });
+
+      // ================= LIBRARY RENDERING =================
+      async function refreshLibrary() {
+        state.books = (await dbGetAll('books')).sort((a, b) => (b.lastOpened || 0) - (a.lastOpened || 0));
+        const listEl = $('book-list');
+        const emptyEl = $('library-empty');
+        $('book-count-label').textContent = `${state.books.length} Buku`;
+        listEl.innerHTML = '';
+
+        if (!state.books.length) {
+          emptyEl.classList.remove('hidden');
+          return;
+        }
+        emptyEl.classList.add('hidden');
+
+        state.books.forEach(book => {
+          const fmt = (book.format || 'txt').toLowerCase();
+          const coverClass = fmt === 'pdf' ? 'cover-pdf' : fmt === 'epub' ? 'cover-epub' : fmt === 'txt' ? 'cover-txt' : 'cover-other';
+          const pct = book.totalPages > 0 ? Math.min(100, Math.round((book.currentPage / book.totalPages) * 100)) : 0;
+
+          const card = document.createElement('div');
+          card.className = 'book-card';
+          card.innerHTML = `
+            <div class="book-cover ${coverClass}">
+              <span>${escapeHtml(fmt.toUpperCase())}</span>
+            </div>
+            <div class="book-info">
+              <div class="book-title">${escapeHtml(book.title)}</div>
+              <div class="book-meta">${escapeHtml(book.author || 'Dokumen Lokal')}</div>
+              <div class="progress-track"><div class="progress-fill" style="width:${pct}%"></div></div>
+              <div class="progress-label">
+                <span>Hal ${book.currentPage || 1} dari ${book.totalPages || '?'}</span>
+                <span>${pct}%</span>
+              </div>
+            </div>
+            <button class="book-del-btn" title="Hapus dari Pustaka">
+              <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6" stroke-linecap="round"/>
+              </svg>
+            </button>
+          `;
+          card.addEventListener('click', (e) => {
+            if (e.target.closest('.book-del-btn')) return;
+            openBook(book);
+          });
+          card.querySelector('.book-del-btn').addEventListener('click', async (e) => {
+            e.stopPropagation();
+            await dbDelete('books', book.id);
+            showToast('Buku dihapus dari pustaka');
+            refreshLibrary();
+          });
+          listEl.appendChild(card);
+        });
+      }
+
+      async function refreshVocab() {
+        state.vocab = (await dbGetAll('vocab')).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+        const listEl = $('vocab-list');
+        const emptyEl = $('vocab-empty');
+        $('vocab-count-label').textContent = `${state.vocab.length} Kata`;
+        listEl.innerHTML = '';
+
+        if (!state.vocab.length) {
+          emptyEl.classList.remove('hidden');
+          return;
+        }
+        emptyEl.classList.add('hidden');
+
+        state.vocab.forEach(item => {
+          const el = document.createElement('div');
+          el.className = 'vocab-card';
+          el.innerHTML = `
+            <div class="vocab-top">
+              <div>
+                <span class="vocab-word">${escapeHtml(item.word)}</span>
+                ${item.ipa ? `<span class="ipa-badge" style="margin-left:6px;font-size:11px;">${escapeHtml(item.ipa)}</span>` : ''}
+              </div>
+              <div style="display:flex;gap:6px;">
+                <button class="audio-btn" style="padding:5px 10px;font-size:12px;">🔊</button>
+                <button class="book-del-btn" style="width:30px;height:30px;">✕</button>
+              </div>
+            </div>
+            <div class="vocab-meaning">${escapeHtml(item.meaning)}</div>
+            ${item.sentence ? `<div class="vocab-ctx">"${escapeHtml(item.sentence)}"</div>` : ''}
+          `;
+          el.querySelector('.audio-btn').addEventListener('click', () => {
+            speakText(item.word, item.dir === 'id-en' ? 'id-ID' : 'en-US', 1.0, item.audioUrl);
+          });
+          el.querySelector('.book-del-btn').addEventListener('click', async () => {
+            await dbDelete('vocab', item.id);
+            refreshVocab();
+          });
+          listEl.appendChild(el);
+        });
+      }
+
+      // ================= FILE IMPORT =================
+      const triggerPicker = () => $('file-picker').click();
+      $('btn-fab-add').addEventListener('click', triggerPicker);
+      $('btn-header-add').addEventListener('click', triggerPicker);
+
+      $('file-picker').addEventListener('change', async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        e.target.value = '';
+
+        const ext = (file.name.split('.').pop() || 'txt').toLowerCase();
+        const title = file.name.replace(/\.[^/.]+$/, '');
+        showToast('Memuat buku...');
+
+        try {
+          const buffer = await file.arrayBuffer();
+          const bookObj = {
+            id: 'book_' + Date.now(),
+            title,
+            author: `File ${ext.toUpperCase()}`,
+            format: ext,
+            data: buffer,
+            currentPage: 1,
+            totalPages: 1,
+            lastOpened: Date.now()
+          };
+          await openBook(bookObj);
+        } catch (err) {
+          console.error(err);
+          showToast('Gagal membaca file: ' + err.message);
+        }
+      });
+
+      // Demo Bilingual Book
+      $('btn-open-demo').addEventListener('click', async () => {
+        const sampleText =
+`The Secret of the Old Lighthouse (Buku Contoh)
+
+Chapter 1: A Stormy Evening
+
+The wind began to bark against the wooden shutters of the coastal cottage. Maya adjusted her lantern and looked toward the distant shore, where the waves crashed against the rocky bank.
+
+Notice how words change meaning depending on context! Tap the word "bark" above (menggonggong/menderu seperti anjing), and compare it with "bark" in the next sentence:
+The ancient oak tree had thick, rough bark that protected it from the winter frost.
+
+Similarly, tap "bank" in the first paragraph (tepi sungai/pantai), and compare it with:
+Before traveling abroad, David visited the bank to exchange his savings.
+
+Bagian Bahasa Indonesia (Coba Ketuk Kata):
+Di dalam kesunyian malam itu, cahaya mercusuar menembus kabut tebal yang menyelimuti pelabuhan. Setiap kata yang Anda ketuk akan langsung diterjemahkan ke bahasa Inggris lengkap dengan cara pengucapannya.
+
+Selamat membaca! Anda dapat mengatur tema Sepia atau Malam lewat tombol "Aa" di kanan atas.`;
+
+        const buffer = new TextEncoder().encode(sampleText).buffer;
+        const demoBook = {
+          id: 'demo_bilingual_book',
+          title: 'The Secret of the Old Lighthouse (Demo)',
+          author: 'ReadBook Pro • Contoh Dwi-Bahasa',
+          format: 'txt',
+          data: buffer,
+          currentPage: 1,
+          totalPages: 1,
+          lastOpened: Date.now()
+        };
+        await openBook(demoBook);
+      });
+
+      // ================= BOOK OPENING & PARSERS =================
+      async function openBook(book) {
+        state.currentBook = book;
+        state.pdfDoc = null;
+        state.pdfReflowMode = false;
+        state.epubChapters = [];
+        state.textPages = [];
+        state.currentPage = book.currentPage || 1;
+
+        $('reader-book-title').textContent = book.title;
+        $('reader-view').classList.remove('hidden');
+        $('reader-content-root').innerHTML = '<div style="text-align:center;padding:60px 20px;opacity:0.6;">Membuka buku...</div>';
+        $('btn-pdf-mode').classList.add('hidden');
+        $('btn-toc').classList.add('hidden');
+        applyReaderTheme();
+
+        const fmt = (book.format || 'txt').toLowerCase();
+
+        try {
+          if (fmt === 'pdf') {
+            await loadPDF(book);
+          } else if (fmt === 'epub') {
+            await loadEPUB(book);
+          } else if (fmt === 'fb2') {
+            const raw = new TextDecoder().decode(book.data);
+            const doc = new DOMParser().parseFromString(raw, 'text/xml');
+            const paras = Array.from(doc.querySelectorAll('body p')).map(p => p.textContent.trim()).filter(Boolean);
+            paginatePlainParagraphs(paras);
+          } else if (fmt === 'html' || fmt === 'htm') {
+            const raw = new TextDecoder().decode(book.data);
+            const doc = new DOMParser().parseFromString(raw, 'text/html');
+            const paras = Array.from(doc.body.querySelectorAll('p, h1, h2, h3, li')).map(el => el.textContent.trim()).filter(Boolean);
+            paginatePlainParagraphs(paras.length ? paras : doc.body.innerText.split(/\n+/));
+          } else {
+            const raw = new TextDecoder().decode(book.data);
+            const paras = raw.split(/\r?\n\s*\r?\n|\r?\n/).map(s => s.trim()).filter(Boolean);
+            paginatePlainParagraphs(paras);
+          }
+
+          book.totalPages = state.totalPages;
+          book.lastOpened = Date.now();
+          await dbPut('books', book);
+          refreshLibrary();
+          updateReaderControls();
+        } catch (err) {
+          console.error(err);
+          $('reader-content-root').innerHTML = `<div style="padding:30px;text-align:center;color:#dc2626;">Gagal membuka buku (${escapeHtml(err.message)}). Pastikan file tidak rusak atau terenkripsi password.</div>`;
+        }
+      }
+
+      function paginatePlainParagraphs(paras) {
+        const pages = [];
+        let bucket = '';
+        let charCount = 0;
+        for (const p of paras) {
+          const htmlP = `<p>${escapeHtml(p)}</p>`;
+          bucket += htmlP;
+          charCount += p.length;
+          if (charCount >= 1800) {
+            pages.push(bucket);
+            bucket = '';
+            charCount = 0;
+          }
+        }
+        if (bucket) pages.push(bucket);
+        if (!pages.length) pages.push('<p>(Dokumen kosong)</p>');
+
+        state.textPages = pages;
+        state.totalPages = pages.length;
+        if (state.currentPage > state.totalPages) state.currentPage = 1;
+        renderTextPage(state.currentPage);
+      }
+
+      // ================= PDF LOADER & RENDERER =================
+      async function loadPDF(book) {
+        if (!window.pdfjsLib) throw new Error('Library PDF gagal dimuat (cek koneksi internet)');
+        const dataCopy = book.data.slice(0);
+        state.pdfDoc = await pdfjsLib.getDocument({ data: dataCopy }).promise;
+        state.totalPages = state.pdfDoc.numPages;
+        if (state.currentPage > state.totalPages) state.currentPage = 1;
+        $('btn-pdf-mode').classList.remove('hidden');
+        await renderPDFPage(state.currentPage);
+      }
+
+      async function renderPDFPage(pageNum) {
+        const root = $('reader-content-root');
+        root.innerHTML = '';
+        $('reader-stage').scrollTop = 0;
+
+        const page = await state.pdfDoc.getPage(pageNum);
+        const textContent = await page.getTextContent();
+
+        // Reflow Text Mode for small screens
+        if (state.pdfReflowMode) {
+          const items = textContent.items;
+          let lines = [];
+          let currentLine = '';
+          let lastY = null;
+          for (const item of items) {
+            const y = item.transform ? item.transform[5] : null;
+            if (lastY !== null && y !== null && Math.abs(y - lastY) > 8) {
+              if (currentLine.trim()) lines.push(currentLine.trim());
+              currentLine = item.str;
+            } else {
+              currentLine += (currentLine && !currentLine.endsWith(' ') && !item.str.startsWith(' ') ? ' ' : '') + item.str;
+            }
+            if (y !== null) lastY = y;
+          }
+          if (currentLine.trim()) lines.push(currentLine.trim());
+
+          // Group lines into readable paragraphs
+          let html = '<div class="pdf-tap-hint">Mode Teks Nyaman • Ketuk kata mana saja untuk terjemahan</div>';
+          let para = '';
+          for (const l of lines) {
+            para += (para ? ' ' : '') + l;
+            if (/[.!?]["”']?$/.test(l) && para.length > 90) {
+              html += `<p>${escapeHtml(para)}</p>`;
+              para = '';
+            }
+          }
+          if (para) html += `<p>${escapeHtml(para)}</p>`;
+          if (!lines.length) html += '<p style="opacity:0.6;text-align:center;">(Halaman PDF ini berupa gambar/scan tanpa teks)</p>';
+
+          const container = document.createElement('div');
+          container.className = 'text-reader-content';
+          container.innerHTML = html;
+          tokenizeContainer(container);
+          root.appendChild(container);
+          return;
+        }
+
+        // Native PDF Page Canvas + Selectable TextLayer
+        const hint = document.createElement('div');
+        hint.className = 'pdf-tap-hint';
+        hint.textContent = 'Ketuk / blok kata di PDF untuk terjemahan • Tekan ≡ di atas untuk Mode Teks';
+        root.appendChild(hint);
+
+        const stageWidth = Math.max(280, $('reader-stage').clientWidth - 28);
+        const unscaledVp = page.getViewport({ scale: 1 });
+        const scale = stageWidth / unscaledVp.width;
+        const viewport = page.getViewport({ scale });
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+        const wrapper = document.createElement('div');
+        wrapper.className = 'pdf-page-wrapper';
+        wrapper.style.width = `${Math.floor(viewport.width)}px`;
+        wrapper.style.height = `${Math.floor(viewport.height)}px`;
+
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.floor(viewport.width * dpr);
+        canvas.height = Math.floor(viewport.height * dpr);
+        canvas.style.width = `${Math.floor(viewport.width)}px`;
+        canvas.style.height = `${Math.floor(viewport.height)}px`;
+        wrapper.appendChild(canvas);
+
+        const textLayerDiv = document.createElement('div');
+        textLayerDiv.className = 'textLayer';
+        textLayerDiv.style.setProperty('--scale-factor', viewport.scale);
+        textLayerDiv.style.width = `${Math.floor(viewport.width)}px`;
+        textLayerDiv.style.height = `${Math.floor(viewport.height)}px`;
+        wrapper.appendChild(textLayerDiv);
+
+        root.appendChild(wrapper);
+
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+        await page.render({ canvasContext: ctx, viewport }).promise;
+
+        await pdfjsLib.renderTextLayer({
+          textContentSource: textContent,
+          container: textLayerDiv,
+          viewport,
+          textDivs: []
+        }).promise;
+
+        // Enable single-tap word translation on PDF textLayer
+        textLayerDiv.addEventListener('click', (e) => {
+          const dx = Math.abs(e.clientX - state.pointerDown.x);
+          const dy = Math.abs(e.clientY - state.pointerDown.y);
+          if (dx > 8 || dy > 8) return;
+          const sel = window.getSelection();
+          if (sel && sel.toString().trim().length > 0) return;
+
+          const tapped = extractWordAtPoint(e.clientX, e.clientY, textLayerDiv);
+          if (tapped && tapped.word) {
+            e.stopPropagation();
+            openTranslator(tapped.word, tapped.sentence);
+          }
+        });
+      }
+
+      $('btn-pdf-mode').addEventListener('click', () => {
+        state.pdfReflowMode = !state.pdfReflowMode;
+        showToast(state.pdfReflowMode ? 'Mode Teks Nyaman aktif' : 'Mode Halaman PDF asli');
+        renderPDFPage(state.currentPage);
+      });
+
+      function extractWordAtPoint(x, y, container) {
+        let range = null;
+        if (document.caretRangeFromPoint) {
+          range = document.caretRangeFromPoint(x, y);
+        } else if (document.caretPositionFromPoint) {
+          const pos = document.caretPositionFromPoint(x, y);
+          if (pos) {
+            range = document.createRange();
+            range.setStart(pos.offsetNode, pos.offset);
+          }
+        }
+        if (!range || !range.startContainer || range.startContainer.nodeType !== Node.TEXT_NODE) return null;
+
+        const text = range.startContainer.textContent || '';
+        const idx = range.startOffset;
+        const wordChar = /[A-Za-zÀ-ÿ0-9'’-]/;
+
+        let start = idx;
+        while (start > 0 && wordChar.test(text[start - 1])) start--;
+        let end = idx;
+        while (end < text.length && wordChar.test(text[end])) end++;
+
+        const word = text.slice(start, end).replace(/^['’-]+|['’-]+$/g, '');
+        if (!word || word.length < 2) return null;
+
+        // Build full page text & locate surrounding sentence
+        const spans = Array.from(container.querySelectorAll('span'));
+        let fullText = '';
+        let spanStartOffset = 0;
+        const targetSpan = range.startContainer.parentElement;
+
+        for (const sp of spans) {
+          if (sp === targetSpan) spanStartOffset = fullText.length + start;
+          fullText += (sp.textContent || '') + ' ';
+        }
+
+        const sentence = extractSentenceAround(fullText, spanStartOffset);
+        return { word, sentence };
+      }
+
+      // ================= EPUB LOADER =================
+      function resolvePath(baseDir, relPath) {
+        const cleanRel = relPath.split('#')[0];
+        if (!baseDir) return cleanRel;
+        const parts = (baseDir + '/' + cleanRel).split('/');
+        const stack = [];
+        for (const p of parts) {
+          if (!p || p === '.') continue;
+          if (p === '..') stack.pop();
+          else stack.push(p);
+        }
+        return stack.join('/');
+      }
+
+      async function loadEPUB(book) {
+        if (!window.JSZip) throw new Error('Library JSZip gagal dimuat');
+        const zip = await JSZip.loadAsync(book.data);
+
+        const containerXml = await zip.file('META-INF/container.xml')?.async('string');
+        if (!containerXml) throw new Error('Format EPUB tidak valid');
+        const containerDoc = new DOMParser().parseFromString(containerXml, 'text/xml');
+        const opfPath = containerDoc.querySelector('rootfile')?.getAttribute('full-path');
+        if (!opfPath) throw new Error('File OPF tidak ditemukan');
+
+        const baseDir = opfPath.includes('/') ? opfPath.slice(0, opfPath.lastIndexOf('/')) : '';
+        const opfXml = await zip.file(opfPath)?.async('string');
+        const opfDoc = new DOMParser().parseFromString(opfXml, 'text/xml');
+
+        const titleEl = opfDoc.querySelector('metadata title, dc\\:title');
+        const creatorEl = opfDoc.querySelector('metadata creator, dc\\:creator');
+        if (titleEl && titleEl.textContent.trim()) {
+          book.title = titleEl.textContent.trim();
+          $('reader-book-title').textContent = book.title;
+        }
+        if (creatorEl && creatorEl.textContent.trim()) {
+          book.author = creatorEl.textContent.trim();
+        }
+
+        const manifest = {};
+        opfDoc.querySelectorAll('manifest item').forEach(item => {
+          manifest[item.getAttribute('id')] = {
+            href: decodeURIComponent(item.getAttribute('href') || ''),
+            mediaType: item.getAttribute('media-type') || ''
+          };
+        });
+
+        const chapters = [];
+        const spineRefs = Array.from(opfDoc.querySelectorAll('spine itemref'));
+        for (let i = 0; i < spineRefs.length; i++) {
+          const idref = spineRefs[i].getAttribute('idref');
+          const m = manifest[idref];
+          if (!m) continue;
+          const filePath = resolvePath(baseDir, m.href);
+          const xhtml = await zip.file(filePath)?.async('string');
+          if (!xhtml) continue;
+
+          const doc = new DOMParser().parseFromString(xhtml, 'text/html');
+          doc.querySelectorAll('script, style').forEach(el => el.remove());
+
+          // Inline images as base64 data URLs if small
+          const chDir = filePath.includes('/') ? filePath.slice(0, filePath.lastIndexOf('/')) : '';
+          const imgs = Array.from(doc.querySelectorAll('img'));
+          for (const img of imgs) {
+            const src = img.getAttribute('src');
+            if (src && !src.startsWith('data:') && !src.startsWith('http')) {
+              const imgPath = resolvePath(chDir, decodeURIComponent(src));
+              const imgFile = zip.file(imgPath);
+              if (imgFile) {
+                const b64 = await imgFile.async('base64');
+                const ext = imgPath.split('.').pop().toLowerCase();
+                const mime = ext === 'png' ? 'image/png' : ext === 'svg' ? 'image/svg+xml' : 'image/jpeg';
+                img.src = `data:${mime};base64,${b64}`;
+              }
+            }
+          }
+
+          const heading = doc.querySelector('h1, h2, h3, title')?.textContent?.trim();
+          const bodyHtml = doc.body ? doc.body.innerHTML : '';
+          if (bodyHtml.replace(/<[^>]+>/g, '').trim().length > 0 || imgs.length > 0) {
+            chapters.push({
+              title: heading || `Bab ${chapters.length + 1}`,
+              html: bodyHtml
+            });
+          }
+        }
+
+        if (!chapters.length) throw new Error('Konten EPUB kosong');
+        state.epubChapters = chapters;
+        state.totalPages = chapters.length;
+        if (state.currentPage > state.totalPages) state.currentPage = 1;
+        $('btn-toc').classList.remove('hidden');
+        renderTextPage(state.currentPage);
+      }
+
+      // ================= TEXT / EPUB RENDERER & WORD TOKENIZER =================
+      function renderTextPage(pageNum) {
+        const root = $('reader-content-root');
+        root.innerHTML = '';
+        $('reader-stage').scrollTop = 0;
+
+        const container = document.createElement('div');
+        container.className = 'text-reader-content';
+
+        if (state.epubChapters.length) {
+          container.innerHTML = state.epubChapters[pageNum - 1]?.html || '';
+        } else {
+          container.innerHTML = state.textPages[pageNum - 1] || '';
+        }
+
+        tokenizeContainer(container);
+        root.appendChild(container);
+      }
+
+      function tokenizeContainer(container) {
+        const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT, {
+          acceptNode(node) {
+            if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
+            const pTag = node.parentElement?.tagName;
+            if (pTag === 'SCRIPT' || pTag === 'STYLE' || pTag === 'NOSCRIPT') return NodeFilter.FILTER_REJECT;
+            return NodeFilter.FILTER_ACCEPT;
+          }
+        });
+
+        const nodes = [];
+        while (walker.nextNode()) nodes.push(walker.currentNode);
+
+        for (const node of nodes) {
+          const parts = node.nodeValue.split(/([A-Za-zÀ-ÿ0-9'’-]+)/g);
+          if (parts.length <= 1) continue;
+
+          const frag = document.createDocumentFragment();
+          for (const part of parts) {
+            if (/^[A-Za-zÀ-ÿ0-9'’-]+$/.test(part) && /[A-Za-zÀ-ÿ]/.test(part)) {
+              const span = document.createElement('span');
+              span.className = 'w-tok';
+              span.textContent = part;
+              frag.appendChild(span);
+            } else {
+              frag.appendChild(document.createTextNode(part));
+            }
+          }
+          node.parentNode.replaceChild(frag, node);
+        }
+
+        container.addEventListener('click', (e) => {
+          const tok = e.target.closest('.w-tok');
+          if (!tok) return;
+          const sel = window.getSelection();
+          if (sel && sel.toString().trim().length > 0) return;
+
+          e.stopPropagation();
+          container.querySelectorAll('.w-tok.active-word').forEach(el => el.classList.remove('active-word'));
+          tok.classList.add('active-word');
+
+          const word = tok.textContent.replace(/^['’-]+|['’-]+$/g, '');
+          const blockEl = tok.closest('p, li, h1, h2, h3, blockquote, div') || container;
+          const blockText = blockEl.innerText || blockEl.textContent || '';
+          const approxIdx = getCharOffsetWithin(blockEl, tok);
+          const sentence = extractSentenceAround(blockText, approxIdx);
+
+          openTranslator(word, sentence);
+        });
+      }
+
+      function getCharOffsetWithin(rootEl, targetEl) {
+        let offset = 0;
+        const walker = document.createTreeWalker(rootEl, NodeFilter.SHOW_TEXT, null);
+        while (walker.nextNode()) {
+          const n = walker.currentNode;
+          if (n.parentElement === targetEl) return offset;
+          offset += n.nodeValue.length;
+        }
+        return 0;
+      }
+
+      function extractSentenceAround(fullText, charIdx) {
+        const clean = fullText.replace(/\s+/g, ' ').trim();
+        if (!clean) return '';
+        const idx = Math.min(Math.max(0, charIdx), clean.length - 1);
+
+        let start = idx;
+        while (start > 0 && !/[.!?]/.test(clean[start - 1])) start--;
+        while (start < clean.length && /\s/.test(clean[start])) start++;
+
+        let end = idx;
+        while (end < clean.length && !/[.!?]/.test(clean[end])) end++;
+        if (end < clean.length && /[.!?]/.test(clean[end])) end++;
+
+        let sentence = clean.slice(start, end).trim();
+        if (sentence.length > 280) {
+          const half = 135;
+          const s2 = Math.max(0, idx - half);
+          const e2 = Math.min(clean.length, idx + half);
+          sentence = (s2 > 0 ? '...' : '') + clean.slice(s2, e2).trim() + (e2 < clean.length ? '...' : '');
+        }
+        return sentence;
+      }
+
+      // ================= PAGE NAVIGATION =================
+      async function goToPage(num) {
+        const target = Math.max(1, Math.min(state.totalPages, num));
+        if (target === state.currentPage && $('reader-content-root').innerHTML) return;
+        state.currentPage = target;
+        updateReaderControls();
+
+        if (state.pdfDoc) {
+          await renderPDFPage(target);
+        } else {
+          renderTextPage(target);
+        }
+
+        if (state.currentBook) {
+          state.currentBook.currentPage = target;
+          await dbPut('books', state.currentBook);
+        }
+      }
+
+      function updateReaderControls() {
+        $('page-slider').max = state.totalPages;
+        $('page-slider').value = state.currentPage;
+        $('page-indicator').textContent = `${state.currentPage} / ${state.totalPages}`;
+      }
+
+      $('btn-prev-page').addEventListener('click', () => goToPage(state.currentPage - 1));
+      $('btn-next-page').addEventListener('click', () => goToPage(state.currentPage + 1));
+      $('page-slider').addEventListener('input', (e) => {
+        $('page-indicator').textContent = `${e.target.value} / ${state.totalPages}`;
+      });
+      $('page-slider').addEventListener('change', (e) => goToPage(parseInt(e.target.value, 10)));
+
+      $('btn-close-reader').addEventListener('click', () => {
+        $('reader-view').classList.add('hidden');
+        $('floating-sel-btn').classList.add('hidden');
+        refreshLibrary();
+      });
+
+      // Toggle Reader Bars on empty tap
+      $('reader-stage').addEventListener('pointerdown', (e) => {
+        state.pointerDown = { x: e.clientX, y: e.clientY, time: Date.now() };
+      });
+
+      $('reader-stage').addEventListener('click', (e) => {
+        if (e.target.closest('.w-tok')) return;
+        const dx = Math.abs(e.clientX - state.pointerDown.x);
+        const dy = Math.abs(e.clientY - state.pointerDown.y);
+        if (dx > 8 || dy > 8) return;
+        const sel = window.getSelection();
+        if (sel && sel.toString().trim().length > 0) return;
+
+        state.barsVisible = !state.barsVisible;
+        $('reader-topbar').classList.toggle('bars-hidden', !state.barsVisible);
+        $('reader-bottombar').classList.toggle('bars-hidden', !state.barsVisible);
+      });
+
+      // ================= TEXT SELECTION LISTENER =================
+      let selDebounce = null;
+      document.addEventListener('selectionchange', () => {
+        if ($('reader-view').classList.contains('hidden')) return;
+        clearTimeout(selDebounce);
+        const selText = (window.getSelection()?.toString() || '').trim();
+        if (!selText || selText.length < 2) {
+          $('floating-sel-btn').classList.add('hidden');
+          return;
+        }
+        $('floating-sel-btn').classList.remove('hidden');
+
+        if (settings.autoSelect) {
+          selDebounce = setTimeout(() => {
+            const currentSel = window.getSelection();
+            const txt = (currentSel?.toString() || '').trim();
+            if (txt && txt.length >= 2 && txt.length <= 350 && $('translator-backdrop').classList.contains('hidden')) {
+              const ctx = extractSelectionContext(currentSel) || txt;
+              openTranslator(txt, ctx);
+              $('floating-sel-btn').classList.add('hidden');
+            }
+          }, 700);
+        }
+      });
+
+      $('floating-sel-btn').addEventListener('click', () => {
+        const sel = window.getSelection();
+        const txt = (sel?.toString() || '').trim();
+        if (!txt) return;
+        const ctx = extractSelectionContext(sel) || txt;
+        $('floating-sel-btn').classList.add('hidden');
+        openTranslator(txt, ctx);
+      });
+
+      function extractSelectionContext(sel) {
+        try {
+          const anchor = sel.anchorNode;
+          const el = anchor.nodeType === 3 ? anchor.parentElement : anchor;
+          const block = el.closest('p, .textLayer, .text-reader-content');
+          if (!block) return '';
+          const full = (block.innerText || block.textContent || '').replace(/\s+/g, ' ');
+          const selected = sel.toString().trim();
+          const pos = full.indexOf(selected);
+          return pos >= 0 ? extractSentenceAround(full, pos) : full.slice(0, 220);
+        } catch {
+          return '';
+        }
+      }
+
+      // ================= LANGUAGE DETECTION & CONTEXT TRANSLATOR (EN <-> ID) =================
+      const ID_STOPWORDS = new Set([
+        'yang','dan','di','ke','dari','untuk','pada','dengan','adalah','ini','itu','tidak','akan','juga',
+        'dalam','bisa','ada','saya','aku','kamu','anda','dia','mereka','kita','kami','atau','karena',
+        'seperti','sudah','telah','sedang','jika','kalau','tetapi','tapi','namun','saat','ketika',
+        'oleh','sebagai','menjadi','dapat','harus','hanya','sangat','lebih','banyak','semua','kata',
+        'buku','malam','siang','cahaya','air','rumah','jalan','orang','waktu','hari','bahasa'
+      ]);
+      const EN_STOPWORDS = new Set([
+        'the','and','of','to','in','is','it','that','was','for','on','are','as','with','his','they',
+        'at','be','this','from','by','hot','word','but','what','some','we','can','out','other','were',
+        'all','there','when','up','use','your','how','said','an','each','she','which','do','their',
+        'time','if','will','way','about','many','then','them','would','like','so','these','her','long'
+      ]);
+
+      function detectEnOrId(word, sentence) {
+        if (settings.defaultDir !== 'auto') return settings.defaultDir;
+        const tokens = ((word + ' ' + sentence).toLowerCase().match(/[a-z]+/g) || []);
+        let idScore = 0, enScore = 0;
+
+        for (const t of tokens) {
+          if (ID_STOPWORDS.has(t)) idScore += 2;
+          if (EN_STOPWORDS.has(t)) enScore += 2;
+        }
+        const w = word.toLowerCase();
+        if (/^(me|ber|di|ter|pe|ke)[a-z]+(kan|an|i|nya)?$/.test(w) && !EN_STOPWORDS.has(w)) idScore += 1.5;
+        if (/(tion|ment|ness|ing|ed|ly|ous|ful|able)$/.test(w)) enScore += 1.5;
+
+        return idScore > enScore ? 'id-en' : 'en-id';
+      }
+
+      async function openTranslator(rawWord, sentence, forcedDir = null) {
+        const word = rawWord.replace(/\s+/g, ' ').trim();
+        if (!word) return;
+
+        const dir = forcedDir || detectEnOrId(word, sentence);
+        const cleanSentence = (sentence || word).trim();
+
+        state.activeTr = {
+          word,
+          sentence: cleanSentence,
+          dir,
+          meaning: '',
+          ipa: '',
+          audioUrl: ''
+        };
+
+        // Reset UI
+        $('translator-backdrop').classList.remove('hidden');
+        $('tr-word').textContent = word;
+        $('tr-ipa').classList.add('hidden');
+        $('tr-syllable').textContent = '';
+        $('tr-dir-label').textContent = dir === 'en-id' ? 'Inggris → Indonesia' : 'Indonesia → Inggris';
+        $('tr-main-meaning').textContent = 'Mencari makna kontekstual...';
+        $('tr-context-note').classList.add('hidden');
+        $('tr-ctx-original').textContent = `"${cleanSentence}"`;
+        $('tr-ctx-translated').textContent = '';
+        $('tr-dict-box').classList.add('hidden');
+        $('tr-dict-meanings').innerHTML = '';
+
+        // 1. Fetch Dictionary phonetics & audio (for English words)
+        const isSingleWord = !word.includes(' ');
+        if (isSingleWord && dir === 'en-id') {
+          fetchEnglishDictionary(word);
+        }
+
+        // 2. Contextual AI Translation if Gemini Key exists, otherwise Smart Dual MyMemory Engine
+        if (settings.geminiKey) {
+          $('tr-engine-badge').textContent = 'AI Kontekstual';
+          const ok = await translateWithGemini(word, cleanSentence, dir);
+          if (ok) return;
+        }
+
+        $('tr-engine-badge').textContent = 'Konteks + Kamus';
+        await translateWithMyMemory(word, cleanSentence, dir);
+      }
+
+      async function fetchEnglishDictionary(word) {
+        try {
+          const clean = word.toLowerCase().replace(/[^a-z'-]/g, '');
+          if (!clean) return;
+          const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(clean)}`);
+          if (!res.ok) return;
+          const data = await res.json();
+          const entry = data[0];
+          if (!entry) return;
+
+          const phoneticObj = (entry.phonetics || []).find(p => p.text) || {};
+          const ipa = entry.phonetic || phoneticObj.text || '';
+          const audioObj = (entry.phonetics || []).find(p => p.audio && p.audio.length > 0);
+          let audioUrl = audioObj ? audioObj.audio : '';
+          if (audioUrl.startsWith('//')) audioUrl = 'https:' + audioUrl;
+
+          if (state.activeTr && state.activeTr.word === word) {
+            if (ipa) {
+              state.activeTr.ipa = ipa;
+              $('tr-ipa').textContent = ipa;
+              $('tr-ipa').classList.remove('hidden');
+            }
+            if (audioUrl) state.activeTr.audioUrl = audioUrl;
+
+            // Render meanings
+            const meaningsHtml = (entry.meanings || []).slice(0, 3).map(m => {
+              const def = m.definitions?.[0]?.definition || '';
+              return `<div style="margin-bottom:6px;"><span class="dict-pos">${escapeHtml(m.partOfSpeech)}</span>${escapeHtml(def)}</div>`;
+            }).join('');
+
+            if (meaningsHtml) {
+              $('tr-dict-meanings').innerHTML = meaningsHtml;
+              $('tr-dict-box').classList.remove('hidden');
+            }
+          }
+        } catch (_) {}
+      }
+
+      async function translateWithGemini(word, sentence, dir) {
+        const srcLang = dir === 'en-id' ? 'Inggris' : 'Indonesia';
+        const tgtLang = dir === 'en-id' ? 'Indonesia' : 'Inggris';
+        const prompt = `Anda adalah kamus penerjemah profesional Inggris-Indonesia.
+Kata/frasa target: "${word}"
+Kalimat konteks di buku: "${sentence}"
+Arah terjemahan: ${srcLang} ke ${tgtLang}.
+
+Tugas:
+1. Berikan terjemahan kata/frasa "${word}" yang PALING TEPAT sesuai konteks kalimat buku tersebut (bukan arti yang tidak nyambung).
+2. Sebutkan jenis katanya (misal: Kata Kerja, Kata Benda, Kata Sifat, Frasa).
+3. Berikan ejaan fonetik IPA dan cara baca mudah untuk lidah Indonesia.
+4. Jelaskan singkat (1 kalimat) makna kata tersebut dalam konteks kalimat itu.
+5. Terjemahkan kalimat konteks buku secara utuh dan alami ke bahasa ${tgtLang}.
+
+Balas HANYA dalam JSON valid tanpa markdown dengan format:
+{"meaning":"...","pos":"...","ipa":"/.../","pronounceGuide":"...","contextNote":"...","sentenceTranslation":"..."}`;
+
+        const models = ['gemini-3.8-flash', 'gemini-3.6-flash', 'gemini-2.5-flash'];
+        for (const model of models) {
+          try {
+            const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(settings.geminiKey)}`;
+            const res = await fetch(url, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{ parts: [{ text: prompt }] }],
+                generationConfig: { temperature: 0.2, responseMimeType: 'application/json' }
+              })
+            });
+            if (res.status === 404) continue;
+            if (!res.ok) return false;
+            const json = await res.json();
+            const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
+            const parsed = JSON.parse(rawText.replace(/```json|```/g, '').trim());
+
+            if (state.activeTr && state.activeTr.word === word) {
+              state.activeTr.meaning = parsed.meaning || '';
+              $('tr-main-meaning').textContent = parsed.meaning || '-';
+              if (parsed.ipa && !$('tr-ipa').textContent) {
+                state.activeTr.ipa = parsed.ipa;
+                $('tr-ipa').textContent = parsed.ipa;
+                $('tr-ipa').classList.remove('hidden');
+              }
+              if (parsed.pronounceGuide) {
+                $('tr-syllable').textContent = `Cara baca: ${parsed.pronounceGuide}`;
+              }
+              if (parsed.pos || parsed.contextNote) {
+                $('tr-context-note').innerHTML = `${parsed.pos ? `<span class="dict-pos">${escapeHtml(parsed.pos)}</span>` : ''}${escapeHtml(parsed.contextNote || '')}`;
+                $('tr-context-note').classList.remove('hidden');
+              }
+              if (parsed.sentenceTranslation) {
+                $('tr-ctx-translated').textContent = `Artinya: "${parsed.sentenceTranslation}"`;
+              }
+            }
+            return true;
+          } catch (_) {
+            continue;
+          }
+        }
+        return false;
+      }
+
+      async function translateWithMyMemory(word, sentence, dir) {
+        const pair = dir === 'en-id' ? 'en|id' : 'id|en';
+        try {
+          const [wordRes, sentRes] = await Promise.all([
+            fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(word)}&langpair=${pair}`),
+            sentence && sentence !== word
+              ? fetch(`https://api.mymemory.translated.net/get?q=${encodeURIComponent(sentence)}&langpair=${pair}`)
+              : Promise.resolve(null)
+          ]);
+
+          const wordData = await wordRes.json();
+          const sentData = sentRes ? await sentRes.json() : null;
+
+          const mainTr = wordData?.responseData?.translatedText || '(Tidak ditemukan)';
+          const sentTr = sentData?.responseData?.translatedText || '';
+
+          // Collect alternative meanings from matches
+          const alts = [];
+          if (Array.isArray(wordData?.matches)) {
+            for (const m of wordData.matches) {
+              const t = (m.translation || '').trim();
+              if (t && t.toLowerCase() !== mainTr.toLowerCase() && !alts.includes(t)) {
+                alts.push(t);
+              }
+            }
+          }
+
+          if (state.activeTr && state.activeTr.word === word) {
+            state.activeTr.meaning = mainTr;
+            $('tr-main-meaning').textContent = mainTr;
+            if (sentTr) {
+              $('tr-ctx-translated').textContent = `Terjemahan kalimat: "${sentTr}"`;
+            }
+            if (alts.length) {
+              $('tr-context-note').textContent = `Padanan lain yang mungkin sesuai kalimat: ${alts.slice(0, 4).join(' • ')}`;
+              $('tr-context-note').classList.remove('hidden');
+            }
+          }
+        } catch (err) {
+          $('tr-main-meaning').textContent = 'Gagal terhubung ke layanan terjemahan. Cek koneksi internet Anda.';
+        }
+      }
+
+      // ================= AUDIO PRONUNCIATION =================
+      function speakText(text, langCode, rate = 1.0, audioUrl = '') {
+        if (!text) return;
+
+        // Play authentic dictionary MP3 for normal speed single English word if available
+        if (audioUrl && rate === 1.0) {
+          try {
+            const audio = new Audio(audioUrl);
+            audio.play().catch(() => speakViaTTS(text, langCode, rate));
+            return;
+          } catch (_) {}
+        }
+        speakViaTTS(text, langCode, rate);
+      }
+
+      function speakViaTTS(text, langCode, rate) {
+        if (!('speechSynthesis' in window)) {
+          showToast('Perangkat tidak mendukung audio suara');
+          return;
+        }
+        window.speechSynthesis.cancel();
+        const utter = new SpeechSynthesisUtterance(text);
+        utter.lang = langCode;
+        utter.rate = rate;
+
+        const voices = window.speechSynthesis.getVoices();
+        const exact = voices.find(v => v.lang.toLowerCase().startsWith(langCode.split('-')[0].toLowerCase()));
+        if (exact) utter.voice = exact;
+
+        window.speechSynthesis.speak(utter);
+      }
+
+      $('btn-play-normal').addEventListener('click', () => {
+        if (!state.activeTr) return;
+        const lang = state.activeTr.dir === 'id-en' ? 'id-ID' : 'en-US';
+        speakText(state.activeTr.word, lang, 1.0, state.activeTr.audioUrl);
+      });
+
+      $('btn-play-slow').addEventListener('click', () => {
+        if (!state.activeTr) return;
+        const lang = state.activeTr.dir === 'id-en' ? 'id-ID' : 'en-US';
+        speakText(state.activeTr.word, lang, 0.7, '');
+      });
+
+      $('btn-play-sentence').addEventListener('click', () => {
+        if (!state.activeTr) return;
+        const lang = state.activeTr.dir === 'id-en' ? 'id-ID' : 'en-US';
+        speakText(state.activeTr.sentence, lang, 0.95, '');
+      });
+
+      $('btn-swap-lang').addEventListener('click', () => {
+        if (!state.activeTr) return;
+        const nextDir = state.activeTr.dir === 'en-id' ? 'id-en' : 'en-id';
+        openTranslator(state.activeTr.word, state.activeTr.sentence, nextDir);
+      });
+
+      $('btn-save-vocab').addEventListener('click', async () => {
+        if (!state.activeTr || !state.activeTr.meaning) return;
+        await dbPut('vocab', {
+          id: 'voc_' + Date.now(),
+          word: state.activeTr.word,
+          meaning: state.activeTr.meaning,
+          sentence: state.activeTr.sentence,
+          ipa: state.activeTr.ipa,
+          audioUrl: state.activeTr.audioUrl,
+          dir: state.activeTr.dir,
+          createdAt: Date.now()
+        });
+        showToast('Disimpan ke Kosakata');
+        refreshVocab();
+      });
+
+      $('btn-close-tr').addEventListener('click', () => $('translator-backdrop').classList.add('hidden'));
+      $('translator-backdrop').addEventListener('click', (e) => {
+        if (e.target === $('translator-backdrop')) $('translator-backdrop').classList.add('hidden');
+      });
+
+      // ================= READER APPEARANCE & TOC =================
+      function applyReaderTheme() {
+        const themes = {
+          light: { bg: '#ffffff', text: '#1f2937' },
+          sepia: { bg: '#f5ecd7', text: '#433422' },
+          dark: { bg: '#1e293b', text: '#e2e8f0' },
+          amoled: { bg: '#000000', text: '#d4d4d8' }
+        };
+        const t = themes[settings.theme] || themes.light;
+        const r = document.documentElement.style;
+        r.setProperty('--reader-bg', t.bg);
+        r.setProperty('--reader-text', t.text);
+        r.setProperty('--reader-size', settings.fontSize + 'px');
+        r.setProperty('--reader-line', settings.lineHeight);
+        r.setProperty('--reader-font', settings.fontFamily === 'sans'
+          ? '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif'
+          : 'Georgia, "Times New Roman", serif');
+
+        $('lbl-font-size').textContent = settings.fontSize;
+        $('lbl-line-height').textContent = settings.lineHeight.toFixed(1);
+        document.querySelectorAll('.theme-chip').forEach(c => c.classList.toggle('selected', c.dataset.theme === settings.theme));
+      }
+
+      $('btn-appearance').addEventListener('click', () => $('appearance-backdrop').classList.remove('hidden'));
+      $('appearance-backdrop').addEventListener('click', (e) => {
+        if (e.target === $('appearance-backdrop')) $('appearance-backdrop').classList.add('hidden');
+      });
+
+      document.querySelectorAll('.theme-chip').forEach(btn => {
+        btn.addEventListener('click', () => {
+          settings.theme = btn.dataset.theme;
+          localStorage.setItem('rb_theme', settings.theme);
+          applyReaderTheme();
+        });
+      });
+
+      $('btn-font-dec').addEventListener('click', () => {
+        settings.fontSize = Math.max(12, settings.fontSize - 1);
+        localStorage.setItem('rb_font_size', settings.fontSize);
+        applyReaderTheme();
+      });
+      $('btn-font-inc').addEventListener('click', () => {
+        settings.fontSize = Math.min(30, settings.fontSize + 1);
+        localStorage.setItem('rb_font_size', settings.fontSize);
+        applyReaderTheme();
+      });
+      $('btn-font-serif').addEventListener('click', () => {
+        settings.fontFamily = 'serif';
+        localStorage.setItem('rb_font_family', 'serif');
+        applyReaderTheme();
+      });
+      $('btn-font-sans').addEventListener('click', () => {
+        settings.fontFamily = 'sans';
+        localStorage.setItem('rb_font_family', 'sans');
+        applyReaderTheme();
+      });
+      $('btn-line-dec').addEventListener('click', () => {
+        settings.lineHeight = Math.max(1.2, +(settings.lineHeight - 0.1).toFixed(1));
+        localStorage.setItem('rb_line_height', settings.lineHeight);
+        applyReaderTheme();
+      });
+      $('btn-line-inc').addEventListener('click', () => {
+        settings.lineHeight = Math.min(2.4, +(settings.lineHeight + 0.1).toFixed(1));
+        localStorage.setItem('rb_line_height', settings.lineHeight);
+        applyReaderTheme();
+      });
+
+      // TOC Modal
+      $('btn-toc').addEventListener('click', () => {
+        const list = $('toc-list');
+        list.innerHTML = '';
+        state.epubChapters.forEach((ch, idx) => {
+          const item = document.createElement('div');
+          item.className = 'toc-item' + (idx + 1 === state.currentPage ? ' current' : '');
+          item.innerHTML = `<span>${escapeHtml(ch.title)}</span><span style="font-size:12px;opacity:0.6;">Bab ${idx + 1}</span>`;
+          item.addEventListener('click', () => {
+            $('toc-backdrop').classList.add('hidden');
+            goToPage(idx + 1);
+          });
+          list.appendChild(item);
+        });
+        $('toc-backdrop').classList.remove('hidden');
+      });
+      $('toc-backdrop').addEventListener('click', (e) => {
+        if (e.target === $('toc-backdrop')) $('toc-backdrop').classList.add('hidden');
+      });
+
+      // ================= SETTINGS EVENTS =================
+      $('input-gemini-key').value = settings.geminiKey;
+      $('chk-auto-select').checked = settings.autoSelect;
+      $('sel-default-dir').value = settings.defaultDir;
+
+      $('btn-save-key').addEventListener('click', () => {
+        settings.geminiKey = $('input-gemini-key').value.trim();
+        localStorage.setItem('rb_gemini_key', settings.geminiKey);
+        showToast(settings.geminiKey ? 'Mode AI Kontekstual diaktifkan!' : 'API Key dihapus');
+      });
+
+      $('chk-auto-select').addEventListener('change', (e) => {
+        settings.autoSelect = e.target.checked;
+        localStorage.setItem('rb_auto_select', settings.autoSelect);
+      });
+
+      $('sel-default-dir').addEventListener('change', (e) => {
+        settings.defaultDir = e.target.value;
+        localStorage.setItem('rb_default_dir', settings.defaultDir);
+      });
+
+      // ================= INIT =================
+      openDB().then(() => {
+        refreshLibrary();
+        refreshVocab();
+        applyReaderTheme();
+      });
+    })();
+  </script>
+</body>
+</html>
