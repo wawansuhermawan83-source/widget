@@ -1975,6 +1975,39 @@ Selamat membaca! Anda dapat mengatur tema Sepia atau Malam lewat tombol "Aa" di 
         return idScore > enScore ? 'id-en' : 'en-id';
       }
 
+
+      // ================= OFFLINE NATIVE TRANSLATION =================
+      const nativeTranslationRequests = new Map();
+      let nativeTranslationCounter = 0;
+      window.onNativeTranslationResult = (id, word, sentence, error) => {
+        const resolve = nativeTranslationRequests.get(id);
+        if (!resolve) return;
+        nativeTranslationRequests.delete(id);
+        resolve({ word, sentence, error });
+      };
+
+      async function translateWithNative(word, sentence, dir) {
+        if (!window.AndroidTranslate || typeof window.AndroidTranslate.translate !== 'function') return false;
+        $('tr-engine-badge').textContent = 'Terjemahan Offline';
+        $('tr-main-meaning').textContent = 'Menyiapkan model terjemahan...';
+        const id = 'tr-' + (++nativeTranslationCounter);
+        const result = await new Promise(resolve => {
+          nativeTranslationRequests.set(id, resolve);
+          window.AndroidTranslate.translate(word, sentence, dir, id);
+        });
+        if (result.error && !result.word) {
+          $('tr-main-meaning').textContent = result.error;
+          return false;
+        }
+        if (state.activeTr && state.activeTr.word === word) {
+          state.activeTr.meaning = result.word || '(Tidak ditemukan)';
+          $('tr-main-meaning').textContent = result.word || '(Tidak ditemukan)';
+          if (result.sentence) $('tr-ctx-translated').textContent = 'Terjemahan kalimat: "' + result.sentence + '"';
+          $('tr-engine-badge').textContent = 'Offline';
+        }
+        return !!result.word;
+      }
+
       async function openTranslator(rawWord, sentence, forcedDir = null) {
         const word = rawWord.replace(/\s+/g, ' ').trim();
         if (!word) return;
@@ -2017,6 +2050,8 @@ Selamat membaca! Anda dapat mengatur tema Sepia atau Malam lewat tombol "Aa" di 
           if (ok) return;
         }
 
+        const offlineOk = await translateWithNative(word, cleanSentence, dir);
+        if (offlineOk) return;
         $('tr-engine-badge').textContent = 'Konteks + Kamus';
         await translateWithMyMemory(word, cleanSentence, dir);
       }
