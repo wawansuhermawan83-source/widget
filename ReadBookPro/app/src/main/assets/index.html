@@ -2375,14 +2375,13 @@ Balas HANYA dalam JSON valid tanpa markdown dengan format:
         const clone=root.cloneNode(true);
         clone.querySelectorAll('script,style,button,.no-speak,[aria-hidden="true"],.page-number,.page-break').forEach(n=>n.remove());
         const pageText = clone.innerText || clone.textContent || '';
-        return pageText.replace(/[\\t\\r]+/g,' ').replace(/\\n{2,}/g,' ').replace(/\\s+/g,' ').trim();
+        return pageText.replace(/[\t\r]+/g,' ').replace(/\n{2,}/g,' ').replace(/\s+/g,' ').trim();
       };
       const speakBookChunk = (token) => {
         if(!nativeVoice.active || nativeVoice.paused || token!==nativeVoice.token) return;
         if(nativeVoice.index>=nativeVoice.chunks.length) {
           if(state.currentPage < state.totalPages) {
-            goToPage(state.currentPage+1);
-            setTimeout(()=>loadBookPage(token),650);
+            goToPage(state.currentPage+1).then(()=>loadBookPage(token)).catch(()=>{ nativeVoice.active=false; setVoiceStatus('Gagal membuka halaman berikutnya'); });
           } else {
             nativeVoice.active=false;
             setVoiceStatus('Buku selesai dibaca');
