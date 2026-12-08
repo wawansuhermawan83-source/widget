@@ -264,7 +264,7 @@ class MainActivity : Activity() {
                         }
                     }
                     if (images.length() == 0) throw IllegalStateException("Tidak ada halaman gambar yang dapat diunduh untuk chapter ini.")
-                    File(dir, "chapter.json").writeText(JSONObject().put("title", title).put("images", images).toString())
+                    File(dir, "chapter.json").writeText(JSONObject().put("title", title).put("url", u).put("images", images).toString())
                     call("onDownloaded", title + "|" + images.length())
                 } catch (e: Exception) { call("onError", "Unduhan gagal: " + (e.message ?: "error")) }
             }
