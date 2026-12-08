@@ -80,7 +80,7 @@ class MainActivity : Activity(), TextToSpeech.OnInitListener {
             setPadding(0, 12, 0, 18)
         }
         val field = EditText(this).apply {
-            hint = "https://contoh-website.com/manga/..."
+            this.hint = "https://contoh-website.com/manga/..."
             singleLine = true
             setTextColor(0xFFFFFFFF.toInt())
             setHintTextColor(0xFF888888.toInt())
