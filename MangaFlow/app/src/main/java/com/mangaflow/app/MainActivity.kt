@@ -3,6 +3,15 @@ package com.mangaflow.app
 import android.app.Activity
 import android.os.Bundle
 import android.webkit.*
+import android.graphics.BitmapFactory
+import com.google.mlkit.vision.common.InputImage
+import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.latin.TextRecognizerOptions
+import com.google.mlkit.nl.translate.Translation
+import com.google.mlkit.nl.translate.Translator
+import com.google.mlkit.nl.translate.TranslatorOptions
+import com.google.mlkit.nl.translate.TranslateLanguage
+import com.google.mlkit.common.model.DownloadConditions
 import org.json.JSONArray
 import org.json.JSONObject
 import org.jsoup.Jsoup
@@ -55,6 +64,9 @@ class MainActivity : Activity() {
     private val root by lazy { File(filesDir, "manga").apply { mkdirs() } }
     private val mpHost = "mangaplus.shueisha.co.jp"
     private val mpApi = "https://jumpg-webapi.tokyo-cdn.com/api"
+    private val textRecognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
+    private var translator: Translator? = null
+    private fun getTranslator(): Translator = translator ?: Translation.getClient(TranslatorOptions.Builder().setSourceLanguage(TranslateLanguage.ENGLISH).setTargetLanguage(TranslateLanguage.INDONESIAN).build()).also { translator = it }
 
     @Suppress("SetJavaScriptEnabled")
     override fun onCreate(b: Bundle?) {
@@ -258,6 +270,83 @@ class MainActivity : Activity() {
             }
         }
 
+
+        @JavascriptInterface fun openOnline(ch: String, title: String) {
+            val u = valid(ch) ?: return
+            pool.execute {
+                try {
+                    val viewerId = if (URI(u).host.equals(mpHost, true)) Regex("/viewer/(\\\\d+)").find(URI(u).path ?: "")?.groupValues?.get(1) else null
+                    if (viewerId == null) throw IllegalArgumentException("Sumber ini belum mendukung baca online.")
+                    val viewer = fields(mpSuccess(mpRequest("manga_viewer_v3?chapter_id=$viewerId&split=no&img_quality=high&clang=eng")), 10).firstOrNull()
+                        ?: throw IllegalStateException("Halaman chapter tidak tersedia.")
+                    val token = str(viewer, 19).orEmpty()
+                    val dir = File(cacheDir, "mangaflow-online-" + UUID.randomUUID()).apply { mkdirs() }
+                    val images = JSONArray()
+                    fields(viewer, 1).forEachIndexed { i, pageMessage ->
+                        val page = fields(pageMessage, 1).firstOrNull() ?: return@forEachIndexed
+                        val imageUrl = str(page, 1).orEmpty()
+                        if (!imageUrl.startsWith("https://")) return@forEachIndexed
+                        val conn = URL(imageUrl).openConnection()
+                        conn.connectTimeout = 20000; conn.readTimeout = 30000
+                        conn.setRequestProperty("Referer", "https://$mpHost/")
+                        if (token.isNotBlank()) conn.setRequestProperty("Plus-Vw-Token", token)
+                        val bytes = conn.getInputStream().use { it.readBytes() }
+                        val key = str(page, 5)
+                        val decoded = if (!key.isNullOrBlank()) {
+                            val kb = key.chunked(2).map { it.toInt(16).toByte() }.toByteArray()
+                            if (kb.isEmpty()) bytes else ByteArray(bytes.size) { n -> (bytes[n].toInt() xor kb[n % kb.size].toInt()).toByte() }
+                        } else bytes
+                        val file = File(dir, "%04d.jpg".format(i + 1)); file.writeBytes(decoded)
+                        images.put("file://" + file.absolutePath)
+                    }
+                    if (images.length() == 0) throw IllegalStateException("Tidak ada halaman yang dapat dimuat.")
+                    call("onOnlineReady", JSONObject().put("title", title).put("images", images).toString())
+                } catch (e: Exception) { call("onError", "Baca online gagal: " + (e.message ?: "error")) }
+            }
+        }
+
+        @JavascriptInterface fun translateAt(imagePath: String, nx: Float, ny: Float) {
+            pool.execute {
+                try {
+                    val bitmap = BitmapFactory.decodeFile(imagePath.removePrefix("file://")) ?: throw IllegalStateException("Gambar halaman tidak ditemukan.")
+                    textRecognizer.process(InputImage.fromBitmap(bitmap, 0))
+                        .addOnSuccessListener { result ->
+                            val px = (nx.coerceIn(0f, 1f) * bitmap.width).toInt()
+                            val py = (ny.coerceIn(0f, 1f) * bitmap.height).toInt()
+                            val lines = result.textBlocks.flatMap { it.lines }
+                            val chosen = lines.firstOrNull { line ->
+                                val b = line.boundingBox
+                                b != null && px >= b.left && px <= b.right && py >= b.top && py <= b.bottom
+                            } ?: lines.minByOrNull { line ->
+                                val b = line.boundingBox
+                                if (b == null) Int.MAX_VALUE else {
+                                    val dx = (b.left + b.right) / 2 - px; val dy = (b.top + b.bottom) / 2 - py
+                                    dx * dx + dy * dy
+                                }
+                            }
+                            val source = chosen?.text?.trim().orEmpty()
+                            if (source.isBlank()) { call("onTranslateResult", "Tidak ada tulisan Inggris terdeteksi di area itu."); return@addOnSuccessListener }
+                            val t = getTranslator()
+                            t.downloadModelIfNeeded(DownloadConditions.Builder().build())
+                                .addOnSuccessListener { t.translate(source).addOnSuccessListener { call("onTranslateResult", source + "\\n" + it) }.addOnFailureListener { call("onTranslateResult", "Terjemahan gagal: " + (it.localizedMessage ?: "error")) } }
+                                .addOnFailureListener { call("onTranslateResult", "Model Inggris–Indonesia gagal diunduh. Sambungkan internet lalu coba lagi.") }
+                        }
+                        .addOnFailureListener { call("onTranslateResult", "OCR gagal membaca tulisan pada gambar.") }
+                } catch (e: Exception) { call("onTranslateResult", e.message ?: "Gagal menerjemahkan.") }
+            }
+        }
+
+        @JavascriptInterface fun deleteDownload(ch: String) {
+            pool.execute {
+                try {
+                    val dir = File(root, Integer.toHexString(ch.hashCode()))
+                    if (dir.exists()) dir.deleteRecursively()
+                    call("onDeleted", ch)
+                    downloads()
+                } catch (e: Exception) { call("onError", "Gagal menghapus chapter: " + (e.message ?: "error")) }
+            }
+        }
+
         @JavascriptInterface fun downloads() {
             val a = JSONArray()
             root.listFiles()?.filter { it.isDirectory }?.forEach { dir ->
@@ -274,6 +363,6 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        pool.shutdownNow(); w.destroy(); super.onDestroy()
+        pool.shutdownNow(); translator?.close(); textRecognizer.close(); w.destroy(); super.onDestroy()
     }
 }
