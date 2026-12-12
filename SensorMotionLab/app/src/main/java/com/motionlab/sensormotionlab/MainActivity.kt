@@ -27,7 +27,7 @@ class MainActivity : Activity(), SensorEventListener {
     private lateinit var accelValue: TextView
     private lateinit var magnetValue: TextView
     private lateinit var sensitivityValue: TextView
-    private var gravity = FloatArray(3)
+    private var gravityVector = FloatArray(3)
     private var magnetic = FloatArray(3)
     private var hasGravity = false
     private var hasMagnetic = false
@@ -182,8 +182,8 @@ class MainActivity : Activity(), SensorEventListener {
 
         when (event.sensor.type) {
             Sensor.TYPE_ACCELEROMETER -> {
-                if (!hasGravity) event.values.copyInto(gravity)
-                else for (i in 0..2) gravity[i] += inputAlpha * (event.values[i] - gravity[i])
+                if (!hasGravity) event.values.copyInto(gravityVector)
+                else for (i in 0..2) gravityVector[i] += inputAlpha * (event.values[i] - gravityVector[i])
                 hasGravity = true
             }
             Sensor.TYPE_MAGNETIC_FIELD -> {
@@ -198,7 +198,7 @@ class MainActivity : Activity(), SensorEventListener {
     private fun updateOrientation() {
         val rotation = FloatArray(9)
         val inclination = FloatArray(9)
-        if (!SensorManager.getRotationMatrix(rotation, inclination, gravity, magnetic)) return
+        if (!SensorManager.getRotationMatrix(rotation, inclination, gravityVector, magnetic)) return
         val orientation = FloatArray(3)
         SensorManager.getOrientation(rotation, orientation)
         val raw = floatArrayOf(
