@@ -96,7 +96,7 @@ class MainActivity : Activity(), SensorEventListener {
         })
         val actions = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER
+            setGravity(Gravity.CENTER)
         }
         actions.addView(Button(this).apply {
             text = "Calibrate"
