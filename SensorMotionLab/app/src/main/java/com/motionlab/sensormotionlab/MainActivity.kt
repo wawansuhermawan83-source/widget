@@ -64,12 +64,12 @@ class MainActivity : Activity(), SensorEventListener {
         status = text("Checking sensors…", 14, Color.WHITE, true)
         panel(content).addView(status)
 
-        val orientation = panel(content)
+        val orientationPanel = panel(content)
         orientation.addView(text("ESTIMATED ORIENTATION", 11, BLUE_SOFT, true))
-        rollValue = metric(orientation, "ROLL · X", "0.0°")
-        pitchValue = metric(orientation, "PITCH · Y", "0.0°")
-        headingValue = metric(orientation, "HEADING · Z", "0.0°")
-        orientation.addView(text("Calculated from accelerometer and magnetometer. Heading can be affected by magnetic interference.", 11, MUTED, false))
+        rollValue = metric(orientationPanel, "ROLL · X", "0.0°")
+        pitchValue = metric(orientationPanel, "PITCH · Y", "0.0°")
+        headingValue = metric(orientationPanel, "HEADING · Z", "0.0°")
+        orientationPanel.addView(text("Calculated from accelerometer and magnetometer. Heading can be affected by magnetic interference.", 11, MUTED, false))
 
         val sensors = panel(content)
         sensors.addView(text("SENSOR AVAILABILITY", 11, BLUE_SOFT, true))
