@@ -65,7 +65,7 @@ class MainActivity : Activity(), SensorEventListener {
         panel(content).addView(status)
 
         val orientationPanel = panel(content)
-        orientation.addView(text("ESTIMATED ORIENTATION", 11, BLUE_SOFT, true))
+        orientationPanel.addView(text("ESTIMATED ORIENTATION", 11, BLUE_SOFT, true))
         rollValue = metric(orientationPanel, "ROLL · X", "0.0°")
         pitchValue = metric(orientationPanel, "PITCH · Y", "0.0°")
         headingValue = metric(orientationPanel, "HEADING · Z", "0.0°")
