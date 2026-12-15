@@ -42,7 +42,7 @@ class UnicodeImeService : InputMethodService() {
         }
 
         addButton("Uji simbol: ツ",) { commitDirect("\u30C4") }
-        addButton("Uji simbol: 〆",) { commitDirect("\u〆") }
+        addButton("Uji simbol: 〆",) { commitDirect("〆") }
         addButton("Uji simbol: ★",) { commitDirect("\u2605") }
         addButton("Target 𖤐 — commit langsung",) { commitDirect(target) }
         addButton("Target 𖤐 — composing",) { commitComposing(target) }
