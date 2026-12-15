@@ -1,0 +1,41 @@
+name: Build Unicode Nickname Keyboard APK
+on:
+  workflow_dispatch:
+  push:
+    branches: [ unicode-nickname-keyboard ]
+    paths:
+      - 'UnicodeNicknameKeyboard/**'
+      - '.github/workflows/unicode-nickname-keyboard.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+      - name: Install Android platform
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+      - name: Install Gradle
+        run: |
+          curl -L https://services.gradle.org/distributions/gradle-8.9-bin.zip -o /tmp/gradle.zip
+          unzip -q /tmp/gradle.zip -d /tmp
+          echo "/tmp/gradle-8.9/bin" >> "$GITHUB_PATH"
+      - name: Build debug APK
+        working-directory: UnicodeNicknameKeyboard
+        run: gradle --no-daemon assembleDebug
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Unicode-Nickname-Keyboard-debug
+          path: UnicodeNicknameKeyboard/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
