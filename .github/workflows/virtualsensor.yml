@@ -1,0 +1,33 @@
+name: Build Virtual Sensor Lab APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - sensor-motion-lab
+    paths:
+      - "virtualsensor/**"
+      - "settings.gradle.kts"
+      - "build.gradle.kts"
+      - ".github/workflows/virtualsensor.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build debug APK
+        run: gradle :virtualsensor:assembleDebug
+      - uses: actions/upload-artifact@v4
+        with:
+          name: virtual-sensor-lab-debug
+          path: virtualsensor/build/outputs/apk/debug/virtualsensor-debug.apk
+          if-no-files-found: error
