@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Game Touch Lock</string>
+    <string name="service_description">Blokir sentuhan tidak sengaja pada tepi atas saat PUBG berjalan.</string>
+</resources>
